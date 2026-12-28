@@ -18,6 +18,7 @@ interface DomEvent {
   clipboardData?: { getData(type: string): string; setData(type: string, value: string): void } | null;
   preventDefault(): void;
   stopPropagation(): void;
+  stopImmediatePropagation(): void;
 }
 
 interface DomNode {
@@ -58,7 +59,9 @@ declare const document:
     }
   | undefined;
 declare const getComputedStyle: (node: DomNode) => Record<string, string>;
-declare const navigator: { clipboard?: { readText(): Promise<string> } } | undefined;
+declare const navigator: { clipboard?: { readText(): Promise<string>; write?(items: unknown[]): Promise<void> } } | undefined;
+declare const ClipboardItem: (new (data: Record<string, Promise<unknown>>) => unknown) | undefined;
+declare const Blob: new (parts: Uint8Array[], how: { type: string }) => unknown;
 
 export const isWeb = Platform.OS === "web";
 /** Web-only style keys (outline, userSelect, cursor, boxShadow) that React Native's types omit. */
@@ -388,6 +391,30 @@ export function onZoomWheel(ref: unknown, onZoom: (factor: number, pageX: number
   };
   return hear(node, { wheel: listener }, { passive: false });
 }
+
+/**
+ * Puts a text on the clipboard together with a page that says the same, of which Excel, Word and Outlook take the page. The browser's own way
+ * to write both cleans the page of what is meant for Excel, so this answers a copy of its own. False where it did not come to that. Within a press, web only.
+ */
+export function copyPage(page: string, text: string): boolean {
+  if (!isWeb || typeof document === "undefined") return false;
+  let done = false;
+  const end = hear(document, { copy: event => {
+    event.clipboardData?.setData("text/html", page);
+    event.clipboardData?.setData("text/plain", text);
+    event.preventDefault();
+    // Paseo has one that would put there what is marked in a message.
+    event.stopImmediatePropagation();
+    done = !!event.clipboardData;
+  } }, true);
+  try { document.execCommand("copy", false, ""); } catch { /* Then the text alone will do. */ } finally { end(); }
+  return done;
+}
+
+export const canCopyPng = () => isWeb && typeof ClipboardItem !== "undefined" && typeof navigator !== "undefined" && !!navigator.clipboard?.write;
+/** Puts a picture on the clipboard that is still being made: the browser wants to be asked while the button is pressed. In base64. Web only. */
+export const copyPng = (png: Promise<string>) => navigator!.clipboard!.write!([new ClipboardItem!({
+  "image/png": png.then(data => new Blob([Uint8Array.from(atob(data), sign => sign.charCodeAt(0))], { type: "image/png" })) })]);
 
 /** The system clipboard's text, when the browser allows reading it. */
 export async function readClipboardText(): Promise<string | null> {

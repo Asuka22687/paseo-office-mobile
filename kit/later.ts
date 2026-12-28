@@ -1,6 +1,8 @@
 // SUNSET 0.22.5: Remove this file and unwrap later(…) at call sites. That SDK version includes all of these.
 /** What Paseo can be asked for from 0.22.5 on. Before that these are missing. */
 export interface Later {
+  /** What a conversation asks the user, one entry for each question. */
+  pendingPermissions?: readonly unknown[];
   agents: { ref(id: string): { delete?(options: { timeoutMs: number }): Promise<void> } };
   projects: {
     add?(folder: string): Promise<{ projectId: string; projectDisplayName: string }>;

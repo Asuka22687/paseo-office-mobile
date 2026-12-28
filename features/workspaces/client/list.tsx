@@ -8,7 +8,7 @@ import { useEscape } from "../../../kit/escape";
 import { item, PILL, under } from "../../../kit/design/menu-state";
 import { nativeColors } from "../../../kit/design/native";
 import { gonePcs } from "../../../kit/gone-pcs";
-import { type BarAction, line, Pill, type } from "../../../kit/design/look";
+import { aside, type BarAction, line, Pill, type } from "../../../kit/design/look";
 import { useMenu } from "../../../kit/design/menu";
 import { PickBar, PickHeader } from "../../../kit/design/picking";
 import { tellShown } from "../../../kit/pcs";
@@ -20,7 +20,8 @@ import { listMemory } from "../shared";
 import { Block } from "./block";
 import { PROJECTS, useDrag } from "./drag";
 import { HostButton } from "../../../kit/inside/host-button";
-import { arrange, cut, folds, heard, IDLE_DAYS, isBusy, isIdle, isResting, looseOf, moves, placedBy, questionOf, reorder, sectionsOf, settle, single, sortPcs, waitingOn, workingOn, type Pc, type Section, type Space } from "./model";
+import { allOf, alongIn, branches, gathered, isOver } from "./family";
+import { arrange, cut, family, folds, heard, IDLE_DAYS, isBusy, isIdle, isResting, looseOf, moves, placedBy, questionOf, reorder, sectionsOf, settle, single, sortPcs, waitingOn, workingOn, type Pc, type Section, type Space } from "./model";
 import { canBeginLoose, doorsOf, hostOf, useBoard, useHands } from "./paseo";
 import { OffPc, PcChoice, pcMenu } from "./pcs";
 import { PluginRows } from "../../../kit/inside/plugin-rows";
@@ -55,7 +56,7 @@ function useMinute() {
  * first, with its newest workspaces and the older ones behind Show more. What is held can be pulled elsewhere or is picked.
  */
 export function WorkspaceList(props: SidebarViewProps) {
-  const { theme, layout: { compact, platform } } = props, doors = doorsOf(props), look = useMemo((): Look => ({ colors: nativeColors(theme), compact, touch: platform !== "web" }), [theme, compact, platform]), { colors } = look, size = type(theme, compact), now = useMinute();
+  const { theme, layout: { compact, platform } } = props, doors = doorsOf(props), look = useMemo((): Look => ({ colors: { ...nativeColors(aside(theme, compact)), theme }, compact, touch: platform !== "web" }), [theme, compact, platform]), { colors } = look, size = type(theme, compact), now = useMinute();
   const told = useBoard(), hands = useHands(), { values: memory, change } = useStored(listMemory), out = useStored(gonePcs), toast = useToast();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set()), [picking, setPicking] = useState<Picking | null>(null), stop = () => setPicking(null);
   const menus = useMenu(theme, compact), showMenu = menus.open, [naming, setNaming] = useState<Space | null>(null), [asking, setAsking] = useState<{ keys: string[]; erase: boolean } | null>(null), [leaving, setLeaving] = useState<Leaving | null>(null);
@@ -95,7 +96,7 @@ export function WorkspaceList(props: SidebarViewProps) {
   const acts = useRef({} as Acts).current;
   if (!memory) return null;
 
-  const all = board.spaces.filter(({ key }) => !removal.isGone(key)).map(space => heard(space, lost)), spaces = own ? all.filter(({ host }) => host === own.id) : all;
+  const all = gathered(board.spaces.filter(({ key }) => !removal.isGone(key)).map(space => heard(space, lost))), spaces = own ? all.filter(({ host }) => host === own.id) : all;
   const clear = new Map<Filter, Space[]>([...[...new Set([...pcs.keys(), ...spaces.map(({ host }) => host)])].filter(lost).map((id): [Filter, Space[]] => [`off:${id}`, spaces.filter(({ host }) => host === id)]), ["resting", spaces.filter(isResting)], ["idle", spaces.filter(space => isIdle(space, now))]]);
   const filter = picking?.filter ?? null, clearOf = (filter: Filter) => clear.get(filter) ?? [];
   const shownAs = { online, order: memory.order, placed: memory.placed };
@@ -103,7 +104,7 @@ export function WorkspaceList(props: SidebarViewProps) {
   const sections = filter ? sectionsOf(clearOf(filter), [], { ...shownAs, gather: false }) : own ? sectionsOf(all, board.projects, { ...shownAs, only: own.id }) : whole;
   // Nobody looks for the projects that nothing was begun in, until there is nothing else.
   const isFolded = (section: Section) => { const { kind, key } = section; return !filter && (kind === "empty" ? !open.has(key) && spaces.length > 0 : folds(section) && (kind === "busy" ? !memory.busy : memory.folded.includes(key))); }, shownOf = (section: Section) => cut(section, !!filter || open.has(section.key)).shown;
-  const seen = sections.flatMap(section => isFolded(section) ? [] : shownOf(section));
+  const seen = sections.flatMap(section => isFolded(section) ? [] : shownOf(section)).flatMap(space => [space, ...open.has(space.key) ? branches(space.kids ?? [], open.has(allOf(space.key))).shown : []]);
   // One that left what is looked for is not seen any more, as when its PC is back or somebody wrote in it, and is not to go with the rest.
   const eligible = filter ? clearOf(filter) : all, chosen = eligible.filter(({ key }) => picking?.keys.has(key));
   // Nor is it to go with a question that is still open. What only goes on is asked about as it is by now: one at work changes all the time.
@@ -111,15 +112,18 @@ export function WorkspaceList(props: SidebarViewProps) {
   if (asking && asked.length < asking.keys.length) setAsking(null);
   const pick = (filter: Filter | null, keys: Iterable<string> = []) => setPicking({ filter, keys: new Set(keys) }), pickAll = (filter: Filter) => pick(filter, clearOf(filter).map(({ key }) => key));
   const pickOne = ({ key }: Space) => setPicking(now => ({ filter: now?.filter ?? null, keys: toggle(now?.keys ?? [], key) }));
+  /** With one goes what stands under it, which nobody would hear of any more. Of what is to be cleared away only that goes which is picked. */
+  const along = (chosen: Space[]) => { const keys = new Set(keysOf(chosen)); return filter ? chosen : all.filter(({ key, under }) => keys.has(key) || !!under && keys.has(under)); };
   const remove = (chosen: Space[], erase: boolean) => {
     stop(); setAsking(null);
     if (erase) return removal.erase(chosen);
-    const { length } = chosen, away = chosen.filter(({ host }) => !online(host)).length;
+    const { length } = chosen, away = chosen.filter(({ host }) => !online(host)).length, under = alongIn(chosen);
     removal.remove(chosen, chosen.some(({ state }) => isBusy(state)));
-    tellOf(!away ? t("Archived {0} {0|workspace|workspaces}", length) : away < length ? t("Archived {0}. {1} will also archive once their PC connects", length, away) : t("Archived {0}. Will also archive once the PC connects", length), () => removal.undo(chosen.map(({ key }) => key)));
+    tellOf([under ? t("Archived {0} {0|workspace|workspaces} and {1} {1|subagent|subagents}", length - under, under) : t("Archived {0} {0|workspace|workspaces}", length),
+      away > 0 && (away < length ? t("{0} will also archive once their PC connects", away) : t("Will also archive once the PC connects"))].filter(Boolean).join(". "), () => removal.undo(chosen.map(({ key }) => key)));
   };
   // What can be taken back is not asked about.
-  const askRemove = (chosen: Space[], erase = false) => questionOf(chosen, erase) ? setAsking({ keys: keysOf(chosen), erase }) : remove(chosen, erase);
+  const askRemove = (picked: Space[], erase = false) => { const chosen = along(picked); return questionOf(chosen, erase) ? setAsking({ keys: keysOf(chosen), erase }) : remove(chosen, erase); };
   const tell = (work: Promise<unknown>) => void work.catch(error => toast.error(friendlyError(error)));
   const pin = (chosen: Space[], on: boolean) => { stop(); tell(Promise.all(chosen.map(space => hands.pin(space, on)))); };
 
@@ -129,7 +133,7 @@ export function WorkspaceList(props: SidebarViewProps) {
   // All that rest may be those not used for long, which are named once.
   const clearing = [...clear].flatMap(([filter, { length }]) => length && !(filter === "resting" && length === clearOf("idle").length) ? [{ id: filter, name: ASLEEP[filter] ?? pcs.get(filter.slice(4))?.name ?? t("Unknown PC"), note: t("{0} {0|item|items}", length) }] : []);
   const leave = () => doors.leave().then(() => toast.show(t("You can turn it back on under Plugins in Paseo settings")));
-  const waiting = waitingOn(all), working = workingOn(all), bringing = (at: Place) => onePc(gone, at, "MonitorCheck", t("Which PC to show again?"), t("Show hidden PCs"), ({ name }) => t("Show hidden ‘{0}’", name), pc => bring([pc]));
+  const waiting = waitingOn(all), working = workingOn(all.filter(({ under }) => !under)), bringing = (at: Place) => onePc(gone, at, "MonitorCheck", t("Which PC to show again?"), t("Show hidden PCs"), ({ name }) => t("Show hidden ‘{0}’", name), pc => bring([pc]));
   /** What is picked and no longer seen would be archived with the rest. It is another list, and begins at its top. */
   const see = (pc: string | null) => { stop(); change(memory => ({ ...memory, pc })); drag.scroll.ref.current?.scrollTo({ y: 0, animated: false }); };
   const choosePc = (event: GestureResponderEvent) => {
@@ -174,12 +178,13 @@ export function WorkspaceList(props: SidebarViewProps) {
     ]),
     hold(block, space) {
       const section = sections.find(({ key }) => key === block)!;
-      if (filter || !moves(section)) pickOne(space);
+      if (filter || !moves(section) || space.under) pickOne(space);
       else drag.lift(block, keysOf(shownOf(section)), space.key, () => pickOne(space));
     },
     fold: block => block === "empty" ? setOpen(open => toggle(open, block)) : block === "busy" ? foldBusy() : change(memory => ({ ...memory, folded: [...toggle(memory.folded, block)] })),
+    unfold: ({ key }) => setOpen(open => toggle(open, key)), clear: ({ kids = [] }) => askRemove(kids.filter(isOver)),
     // Closed from its end, a long one would leave the list somewhere among what comes after it.
-    more: block => { if (open.has(block)) drag.reveal(PROJECTS, block); setOpen(open => toggle(open, block)); },
+    more: (block, under) => { const key = under ? allOf(under.key) : block; if (open.has(key)) drag.reveal(PROJECTS, block); setOpen(open => toggle(open, key)); },
     beginLoose: doors.beginLoose,
     lift(block, event, project) {
       const section = blocks.find(({ key }) => key === block)!, own = project ? single(project) : section.kind === "project" && section, still = own ? () => projectMenu(own, event) : undefined;
@@ -217,7 +222,8 @@ export function WorkspaceList(props: SidebarViewProps) {
         {compact && first}
         {own && lost(own.id) && !picking && <OffPc look={look} onDrop={() => drop(own)} />}
         {blocks.map(section => <Block key={section.key} look={look} acts={acts} section={section} now={now} pcs={pcs} mixed={several && !own} folded={isFolded(section)} opened={open.has(section.key)} filtered={!!filter} loose={loose}
-          here={section.spaces.some(({ key }) => key === doors.here) ? doors.here : null} picked={picking && section.spaces.flatMap(({ key }) => picking.keys.has(key) ? [key] : [])}
+          trees={section.spaces.flatMap(({ key, kids }) => kids ? [key, allOf(key)].filter(key => open.has(key)) : [])}
+          here={family(section.spaces).some(({ key }) => key === doors.here) ? doors.here : null} picked={picking && family(section.spaces).flatMap(({ key }) => picking.keys.has(key) ? [key] : [])}
           add={drag.add} laid={drag.laid} lifted={drag.lifted && (drag.lifted.list === section.key || drag.lifted.id === section.key) ? drag.lifted : null} />)}
         {!sections.length && <Text style={{ padding: 24, textAlign: "center", fontSize: size.text, color: colors.foregroundMuted }}>
           {(own ? [own] : [...pcs.values()]).some(({ state }) => state === "trying") ? t("Connecting to PC") : own ? t("No workspaces on {0}", own.name) : t("No workspaces")}
@@ -231,7 +237,7 @@ export function WorkspaceList(props: SidebarViewProps) {
       {menus.view}
       {naming && <Rename look={look} space={naming} close={() => setNaming(null)} save={title => { setNaming(null); tell(hands.rename(naming, title)); }} />}
       {leaving && <RemoveProject look={look} leaving={leaving} spaces={all} online={online} nameOf={host => several ? pcs.get(host)?.name ?? t("Unknown PC") : undefined} hands={hands} close={() => setLeaving(null)} removed={() => forget(leaving)} />}
-      {asking && <Question theme={theme} compact={compact} title={asked.length > 1 ? asking.erase ? t("Delete {0} permanently?", asked.length) : t("Archive {0}?", asked.length) : asking.erase ? t("Delete permanently?") : t("Archive workspace?")} text={questionOf(asked, asking.erase)} close={() => setAsking(null)}
+      {asking && <Question theme={theme} compact={compact} title={asked.length > 1 ? asking.erase ? t("Delete {0} permanently?", asked.length) : t("Archive {0}?", asked.length) : asking.erase ? t("Delete permanently?") : t("Archive workspace?")} text={[questionOf(asked, asking.erase), alongIn(asked) > 0 && t("This includes {0} {0|subagent|subagents}.", alongIn(asked))].filter(Boolean).join(" ")} close={() => setAsking(null)}
         answers={[{ label: t("Cancel"), onPress: () => setAsking(null) }, { label: asking.erase ? t("Delete") : t("Archive##2"), tone: "danger", onPress: () => remove(asked, asking.erase) }]} />}
     </>;
   }}</HostButton>;

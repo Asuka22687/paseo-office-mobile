@@ -127,7 +127,7 @@ export function StatusLine({ theme, compact = true, state, text, percent, childr
 }
 
 /** What was just done, for as long as one press takes it back: the same on every screen, over the bar at the lower edge. Give each a `key` of its own. */
-export function UndoLine({ theme, compact, text, failed, undo, label = t("Revert"), gone }: { theme: PluginTheme; compact?: boolean; text: string; /** Some of it was not done, which stays until it was read. */ failed?: boolean; undo?: false | (() => void); label?: string; gone(): void }) {
+export function UndoLine({ theme, compact, text, failed, undo, label = t("Undo##2"), gone }: { theme: PluginTheme; compact?: boolean; text: string; /** Some of it was not done, which stays until it was read. */ failed?: boolean; undo?: false | (() => void); label?: string; gone(): void }) {
   useEffect(() => {
     if (failed) return;
     const timer = setTimeout(gone, UNDO_MS);
@@ -143,7 +143,7 @@ export function TransferBar({ theme, transfers, here, open }: {
   theme: PluginTheme; transfers: ReturnType<typeof useTransfers>; here?: string; open?(path: string): void;
 }) {
   return <>{transfers.list.map(item => <StatusLine key={item.key} theme={theme} state={item.state} text={item.state === "running" ? item.stopping ?? item.text : item.text} percent={item.percent} dismiss={() => transfers.dismiss(item)}>
-    {item.state === "done" && item.undo && <TextButton theme={theme} tone="accent" label={t("Revert")} onPress={() => void transfers.undo(item, item.to)} />}
+    {item.state === "done" && item.undo && <TextButton theme={theme} tone="accent" label={t("Undo##2")} onPress={() => void transfers.undo(item, item.to)} />}
     {item.state === "done" && open && item.to !== here && <TextButton theme={theme} strong label={t("Open")} name={t("Open folder")} onPress={() => { transfers.dismiss(item); open(item.to); }} />}
     {item.state === "running" && <TextButton theme={theme} strong label={t("Cancel")} disabled={!item.id && !item.here || !!item.stopping} onPress={() => transfers.stop(item)} />}
   </StatusLine>)}</>;

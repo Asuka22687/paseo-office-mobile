@@ -1,11 +1,11 @@
-import type { PluginProjectSnapshot, PluginWorkspaceSnapshot } from "../../../host/contract";
+import type { PluginAgentSnapshot, PluginProjectSnapshot, PluginWorkspaceSnapshot } from "../../../host/contract";
 import { all as app } from "../../../host/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SidebarViewProps } from "../../../core/client/feature";
 import { later } from "../../../kit/later";
 import { pcOf } from "../../../kit/pcs";
 import { eraseRpc, removeProjectRpc } from "../shared";
-import type { Pc, Project, Space, SpaceState } from "./model";
+import { type Pc, type Project, type Space, type SpaceState, variant } from "./model";
 import { routerNear } from "../../../kit/inside/router";
 import { placeOf } from "../../../kit/inside/tree";
 import { t } from "../../../core/shared/words";
@@ -13,19 +13,33 @@ import { t } from "../../../core/shared/words";
 // The one file of this list that knows Paseo. All others are given `Board`, `Hands` and `Doors` in our own words, so that a Paseo which
 // changes is met here and nowhere else. What is read may be missing: a Paseo that is older or newer shows less, not nothing.
 
-const NEEDED = ["useHosts", "useWorkspaces", "useProjects", "usePaseo", "useSettings"] as const;
+const NEEDED = ["useHosts", "useWorkspaces", "useAgents", "useProjects", "usePaseo", "useSettings"] as const;
 /** Whether this Paseo has all that the list cannot be without. Where it has not, Paseo's own list stays. */
 export const works = () => NEEDED.every(name => typeof (app as Record<string, unknown>)[name] === "function");
 
 const STATES: readonly string[] = ["needs_input", "failed", "running", "waiting", "attention", "done"] satisfies SpaceState[];
 /** One without a reference cannot be opened. A state that is not known here asks for nothing. */
-export function spaceOf({ ref, hostId, project, projectDisplayName, name, title, branch, indicator, lastPromptAt, createdAt, pinnedAt, kind, archivingAt }: PluginWorkspaceSnapshot): Space | null {
+export function spaceOf({ ref, hostId, project, projectDisplayName, name, title, branch, indicator, lastPromptAt, createdAt, pinnedAt, kind, archivingAt, parentWorkspace }: PluginWorkspaceSnapshot): Told | null {
   if (!ref?.key) return null;
   return {
-    key: ref.key, ref, host: hostId ?? ref.hostId, title: title || name || t("Untitled"), branch: branch ?? null, state: STATES.includes(indicator) ? indicator : "done",
-    used: Date.parse(lastPromptAt ?? createdAt ?? "") || 0, pinned: !!pinnedAt, worktree: kind === "worktree", leaving: !!archivingAt,
+    key: ref.key, ref, host: hostId ?? ref.hostId, title: title || name || t("Untitled"), named: !!title, branch: branch ?? null, state: STATES.includes(indicator) ? indicator : "done",
+    used: Date.parse(lastPromptAt ?? createdAt ?? "") || 0, pinned: !!pinnedAt, worktree: kind === "worktree", leaving: !!archivingAt, asker: parentWorkspace?.key ?? null, spoken: !!lastPromptAt,
     project: project ? { key: project.key, ref: project, host: hostId ?? ref.hostId, name: projectDisplayName ?? "" } : null,
   };
+}
+/** `named` is false where it has only the name of its folder. */
+interface Told extends Space { named: boolean }
+/** A conversation in the workspace `at`. `job`: another one had it begun and hears of it. `asks`: it waits for an answer. */
+interface Talk { at: string; title: string; since: string; job: boolean; asks: boolean }
+export const talkOf = (one: PluginAgentSnapshot): Talk | null => one.workspace?.key ? { at: one.workspace.key, title: one.title ?? "", since: one.createdAt ?? "", job: !!one.parentAgent, asks: !!later(one).pendingPermissions?.length } : null;
+const talkedOf = variant<"title" | "asker" | "state">();
+/**
+ * What only the conversations in a workspace tell. One that an AI had made has its name there, and was handed to the user where nobody else hears of what
+ * is said in it. And of one that works for another in the same workspace Paseo tells that it runs, but not that it asks.
+ */
+export function withTalks(space: Told, talks: readonly Talk[]): Space {
+  const title = space.asker && !space.named ? [...talks].sort((a, b) => a.since < b.since ? -1 : 1).find(({ title }) => title)?.title : undefined, own = { title: title ?? space.title, asker: talks.some(({ job }) => !job) ? null : space.asker, state: talks.some(({ asks }) => asks) ? "needs_input" as const : space.state };
+  return own.title === space.title && own.asker === space.asker && own.state === space.state ? space : talkedOf(space, own);
 }
 export const projectOf = ({ ref, hostId, displayName }: PluginProjectSnapshot): Project | null => ref?.key ? { key: ref.key, ref, host: hostId ?? ref.hostId, name: displayName ?? "" } : null;
 
@@ -81,7 +95,12 @@ export interface Board { pcs: Pc[]; spaces: Space[]; projects: Project[] }
  * with it, and this draws again only when something of that has changed.
  */
 export function useBoard(): Board {
-  const told = app.useWorkspaces({ where: ({ background }) => !background, groupBy: one => written(spaceOf, one) }), spaces = useOpened<Space>(told);
+  const told = app.useWorkspaces({ where: ({ background }) => !background, groupBy: one => written(spaceOf, one) }), known = useOpened<Told>(told), talks = useOpened<Talk>(app.useAgents({ where: ({ background }) => !background, groupBy: one => written(talkOf, one) }));
+  const spaces = useMemo(() => {
+    const at = new Map<string, Talk[]>();
+    for (const talk of talks) at.get(talk.at)?.push(talk) ?? at.set(talk.at, [talk]);
+    return known.map(space => withTalks(space, at.get(space.key) ?? []));
+  }, [known, talks]);
   // None of them can be read: that is no empty list. Paseo then says so in our place, with the way to its own.
   if (told.length && !spaces.length) throw Error(t("Couldn't load workspaces from this Paseo"));
   return { pcs: usePcs(), spaces, projects: useOpened(app.useProjects({ groupBy: one => written(projectOf, one) })) };

@@ -50,6 +50,14 @@ Paseo Office connects through whichever route works first, keeps probing for a d
 
 Browse and search every drive across all connected Windows PCs, then copy, move, zip, or delete files with undo support. Preview photos and videos in place, and attach any file directly to your AI chat. Inside Git repositories, inspect diffs line by line, commit, push, and browse commit history.
 
+## Tables in chat
+
+Every table in an AI reply gets two buttons under it. **Copy table** pastes into Excel, Word or Outlook as a real table on a PC, with part numbers such as `0012` or `1-2` left as written, and as tab-separated text from a phone. **Copy as image** puts a clean picture of the whole table on the clipboard, ready for a messenger, including the columns you would have to swipe to.
+
+## Workspaces and subagents
+
+The workspace list in the sidebar puts whatever needs your answer at the top, with what is running right below. When an AI hands work to other agents, they no longer fill that list: they gather as branches under the workspace that asked, and fold into a single line however many there are. Unfold it to see questions first, then what is running, what failed, and what is done, and tap **Archive n finished** to clear the finished ones in one go. A subagent with a question for you also appears under **Needs attention**.
+
 ## Outlook mail
 
 ![An Outlook inbox on mobile and an open message with drawing attachments on desktop](media/en/mail.png)

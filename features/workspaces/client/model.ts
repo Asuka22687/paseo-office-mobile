@@ -26,6 +26,14 @@ export interface Space {
   worktree: boolean;
   /** On its way out already. */
   leaving: boolean;
+  /** The workspace whose AI had this one made for a job, and hears when that is done. */
+  asker: string | null;
+  /** The user wrote in it, too. */
+  spoken: boolean;
+  /** Once they are `gathered`: the one that it works for, and what that is called. */
+  under?: string; by?: string;
+  /** What stands under it in the list. */
+  kids?: readonly Space[];
 }
 export interface Project { key: string; ref: ProjectRef; host: string; name: string }
 /** `lost` is one that could not be reached for a while. */
@@ -43,7 +51,7 @@ export interface Section { kind: "wants" | "busy" | "pinned" | "project" | "none
 export const single = (project: Project) => ({ key: project.key, title: project.name, projects: [project] });
 
 const NONE = "none:";
-const newest = (a: Space, b: Space) => b.used - a.used || compareNames(a.title, b.title) || (a.key < b.key ? -1 : 1);
+export const newest = (a: Space, b: Space) => b.used - a.used || compareNames(a.title, b.title) || (a.key < b.key ? -1 : 1);
 
 /** Those that were given a place have it. Above them is only what was used since, newest first, and the others are below. */
 export function inPlace(spaces: Space[], placed?: Placed): Space[] {
@@ -69,19 +77,27 @@ export function landing(places: readonly { y: number; height: number }[], from: 
   return shift > 0 ? from + places.slice(from + 1).filter(place => middle(place) < own.y + own.height + shift).length : places.slice(0, from).filter(place => middle(place) <= own.y + shift).length;
 }
 
-/** As it is known now: what a PC said before it was lost need not be true any more, and nothing can be answered there. */
-export function heard(space: Space, lost: (host: string) => boolean): Space {
-  if (space.state === "done" || !lost(space.host)) return space;
-  const quiet = silent.get(space) ?? { ...space, state: "done" };
-  silent.set(space, quiet);
-  return quiet;
+/** What the list makes of a workspace. It is the same one as long as that says the same, or its row would be drawn again and again. */
+export function variant<Name extends keyof Space>() {
+  const known = new WeakMap<Space, Space>(), same = (a: unknown, b: unknown) => a === b || Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((one, i) => one === b[i]);
+  return (space: Space, own: Pick<Space, Name>): Space => {
+    const last = known.get(space);
+    if (last && (Object.keys(own) as Name[]).every(name => same(last[name], own[name]))) return last;
+    const next = { ...space, ...own };
+    known.set(space, next);
+    return next;
+  };
 }
-/** The same one each time, or it would be drawn again and again. */
-const silent = new WeakMap<Space, Space>();
-/** Whether it waits for the user. */
-const wants = ({ state }: Space) => state === "needs_input" || state === "failed" || state === "attention";
+export const inState = variant<"state">();
+const withKids = variant<"kids">();
+/** As it is known now: what a PC said before it was lost need not be true any more, and nothing can be answered there. */
+export const heard = (space: Space, lost: (host: string) => boolean) => space.state === "done" || !lost(space.host) ? space : inState(space, { state: "done" });
+/** Whether it waits for the user. Of one that works for another, that other hears when it is done or has failed, and only its questions are left to the user. */
+export const wants = ({ state, under, spoken }: Space) => state === "needs_input" || (state === "failed" || state === "attention") && (!under || spoken);
 /** Whether it is at work, and needs nothing of the user. */
-const works = ({ state }: Space) => state === "running" || state === "waiting";
+export const works = ({ state }: Space) => state === "running" || state === "waiting";
+/** These, and what stands under them. */
+export const family = (spaces: readonly Space[]) => spaces.flatMap(space => [space, ...space.kids ?? []]);
 /** How many of them each PC has. */
 const countOn = (are: (space: Space) => boolean) => (spaces: Space[]) => {
   const counts = new Map<string, number>();
@@ -155,20 +171,23 @@ export function sectionsOf(spaces: Space[], known: Project[], { online, only, or
     sections.set(none.key, none);
     return none;
   };
-  const parts = new Map<Section, Space[]>();
+  const parts = new Map<Section, Space[]>(), kids = new Map<string, Space[]>();
+  for (const space of spaces) if (gather && space.under) kids.get(space.under)?.push(space) ?? kids.set(space.under, [space]);
   for (const space of spaces.filter(isIn)) {
-    const own = space.project ? sectionOf.get(space.project.key)! : noneOf(space.host), part = parts.get(own);
-    if (part) part.push(space); else parts.set(own, [space]);
-    used.set(own, Math.max(used.get(own) ?? 0, space.used));
     // It is told of at the top, and does not leave its place for that: there its mark says the same.
     if (gather && wants(space)) waiting.spaces.push(space);
+    // What works for another is no line of its own, there or here. The other stands for it.
+    if (gather && space.under) continue;
     if (gather && works(space)) busy.spaces.push(space);
-    (space.pinned ? pinned : own).spaces.push(space);
+    const own = space.project ? sectionOf.get(space.project.key)! : noneOf(space.host), part = parts.get(own), under = kids.get(space.key), whole = under ? withKids(space, { kids: under }) : space;
+    if (part) part.push(whole); else parts.set(own, [whole]);
+    used.set(own, Math.max(used.get(own) ?? 0, space.used));
+    (space.pinned ? pinned : own).spaces.push(whole);
   }
   const begun = [...sections.values()].filter(section => used.has(section)).sort((a, b) => used.get(b)! - used.get(a)!);
   const unused = new Map([...sections.values()].filter(section => !used.has(section)).flatMap(({ projects }) => projects).filter(({ host }) => online(host)).map(project => [project.key, project]));
   empty.projects = settle([...unused.keys()], placed.empty?.keys).flatMap(key => unused.get(key) ?? []);
-  return arrange([waiting, busy, pinned, ...begun, empty], order).map(section => ({ ...section, spaces: inPlace(section.spaces, placed[section.key]), doing: doingOf(parts.get(section) ?? section.spaces) }))
+  return arrange([waiting, busy, pinned, ...begun, empty], order).map(section => ({ ...section, spaces: inPlace(section.spaces, placed[section.key]), doing: doingOf(family(parts.get(section) ?? section.spaces)) }))
     .filter(({ kind, spaces, projects }) => spaces.length > 0 || kind === "empty" && projects.length > 0 || kind === "project" && projects.some(({ host }) => online(host)));
 }
 /** All in their order, once some of them were put into another among themselves. The others keep their places. */
@@ -192,7 +211,7 @@ export const STATES: Record<Doing, string> = {
   needs_input: t("Needs input"), failed: t("Failed"), attention: t("Needs review"), running: t("Running"), waiting: t("Waiting"),
 };
 /** What goes on with those behind Show more or in a closed block, as they cannot be seen. */
-export const doingOf = (spaces: Space[]) => (Object.keys(STATES) as Doing[]).filter(state => spaces.some(space => space.state === state));
+export const doingOf = (spaces: readonly Space[]) => (Object.keys(STATES) as Doing[]).filter(state => spaces.some(space => space.state === state));
 
 /** Something in it would be stopped. */
 export const isBusy = (state: string) => state === "running" || state === "waiting" || state === "needs_input";

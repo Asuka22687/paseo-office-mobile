@@ -5,4 +5,4 @@ export {
   defineSettings, // A set of settings: where it is kept (the PC or the device), its version, and with zod its values. Gives it back as it is.
   defineSubscription, // What the PC goes on telling until it is told to stop. Gives it back as it is.
 } from "@getpaseo/plugin";
-export type { PluginProjectSnapshot, PluginRpcContract, PluginSubscriptionContract, PluginTheme, PluginWorkspaceSnapshot, RpcInput, RpcOutput, SubscriptionInput, WorkspaceIndicator } from "@getpaseo/plugin";
+export type { PluginAgentSnapshot, PluginProjectSnapshot, PluginRpcContract, PluginSubscriptionContract, PluginTheme, PluginWorkspaceSnapshot, RpcInput, RpcOutput, SubscriptionInput, WorkspaceIndicator } from "@getpaseo/plugin";

@@ -121,6 +121,16 @@ export function blockColors(colors: Base): Paint {
   paints.set(key, paint);
   return paint;
 }
+/**
+ * The same colors in the sidebar. Beside the page its ground is, in a light theme, the gray that cards have on a page, and there they are white. `over` the page, as
+ * on a phone, it has the ground of one.
+ */
+export function aside(theme: PluginTheme, over: boolean): PluginTheme {
+  const { colors } = theme;
+  // SUNSET 0.22.5: Remove `&& "appearance" in theme`. Before that version the sidebar is gray on a phone too, and the theme has no `appearance`.
+  if (isDark(colors.surface0) || over && "appearance" in theme) return theme;
+  return { ...theme, colors: { ...colors, surface0: colors.surface2, surface2: colors.surface0 } };
+}
 /** The corners of one row of a card. */
 export function rowCorners(compact: boolean, first: boolean, last: boolean): ViewStyle {
   const { outer, inner } = blockOf(compact), top = first ? outer : inner, bottom = last ? outer : inner;

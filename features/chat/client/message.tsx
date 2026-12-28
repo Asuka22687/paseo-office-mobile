@@ -1,5 +1,5 @@
 import { FILE_PANEL, type PluginClientContext, type PluginTimelineItemProps, useAgent, useRpc, useWorkspaceLayout } from "../../../host/client";
-import { Icon, Markdown, useToast } from "../../../host/ui";
+import { Icon, useToast } from "../../../host/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type Context, createContext, useContext, useMemo } from "react";
 import { Text, View } from "react-native";
@@ -9,6 +9,8 @@ import { findPaths, type Found, isDrivePath, isSharePath, keyOf, lineOf, type Li
 import { extensionOf, fileNameOf } from "../../../core/shared/file-types";
 import { shortcutRpc } from "../../../core/shared/folders";
 import { locateRpc } from "../shared";
+import { hasTable } from "../shared/tables";
+import { Body } from "./table";
 import { blockColors, corner, ink, line, TOUCH, type } from "../../../kit/design/look";
 import { friendlyError, withRetry } from "../../../kit/rpc-retry";
 import { useStable } from "../../../kit/use-stable";
@@ -19,9 +21,9 @@ import { isElsewhere, LinkContext, type LinkEnvironment, type OpenLink, openingW
 import { t } from "../../../core/shared/words";
 
 /**
- * Messages of the AI with file paths in them, drawn again by this plugin with links on the paths. All of
- * it happens on this device and the PC; the AI is neither asked nor told, so no tokens are used. Messages
- * whose whole paths Paseo links itself, and all without any, stay Paseo's own.
+ * Messages of the AI with file paths or tables in them, drawn again by this plugin with links on the paths
+ * and what can be done with a table under it. All of it happens on this device and the PC; the AI is neither
+ * asked nor told, so no tokens are used. All others, also those whose whole paths Paseo links itself, stay Paseo's own.
  */
 const KIND = "message-with-paths", VERSION = 1;
 /** Paseo shows only the beginning of longer messages. */
@@ -29,20 +31,20 @@ const LONGEST = 32_000;
 type Props = PluginTimelineItemProps<{ text: string }>;
 const ours = (path: string) => !!viewerFor(extensionOf(path)) || extensionOf(path) === "lnk";
 
-/** The paths in the messages seen last, or null for one that stays Paseo's. It asks about all those of a chat again whenever there is one more, and a long chat has hundreds. */
+/** The paths in the messages seen last, none in one that only has a table, or null for one that stays Paseo's. It asks about all those of a chat again whenever there is one more, and a long chat has hundreds. */
 const read = new Map<string, Found[] | null>();
 function pathsOf(text: string): Found[] | null {
   let found = read.get(text);
   if (found !== undefined) return found;
   found = text.length <= LONGEST && (mayHavePaths(text) || namesOurs(text, ours)) ? findPaths(text, ours) : [];
-  if (text.length > LONGEST || !namesFile(text) && found.every(one => paseoCan(text, one, ours))) found = null;
+  if (text.length > LONGEST || !namesFile(text) && !hasTable(text) && found.every(one => paseoCan(text, one, ours))) found = null;
   read.set(text, found);
   if (read.size > 500) read.delete(read.keys().next().value!);
   return found;
 }
-export const withPaths = (text: string) => !!pathsOf(text);
+export const redrawn = (text: string) => !!pathsOf(text);
 
-function Message({ agentId: chat, item, theme, host, workspaceId, base, context }: Props & {
+function Message({ agentId: chat, item, theme, layout: { compact }, host, workspaceId, base, context }: Props & {
   workspaceId: string; base: string; context: Context<LinkEnvironment | null>;
 }) {
   const { text } = item.data, environment = useContext(context);
@@ -82,14 +84,14 @@ function Message({ agentId: chat, item, theme, host, workspaceId, base, context 
   const find = useStable(async (name: string) => (await locate({ base, chat, paths: [name], pressed: true }))[0]?.path);
   const mine = useMemo(() => environment && openingWith(environment, open, find), [environment, open, find]);
 
-  if (mine) return <context.Provider value={mine}><Markdown>{shown}</Markdown></context.Provider>;
-  return <Buttons text={text} links={[...links.values()]} theme={theme} open={link => void open({ raw: link.path, path: link.path, lineStart: link.line }, "preferred")} />;
+  if (mine) return <context.Provider value={mine}><Body text={shown} theme={theme} compact={compact} /></context.Provider>;
+  return <Buttons text={text} links={[...links.values()]} theme={theme} compact={compact} open={link => void open({ raw: link.path, path: link.path, lineStart: link.line }, "preferred")} />;
 }
 
 /** For a Paseo whose links cannot be reached: the message as it is, with its paths below it. */
-function Buttons({ text, links, theme, open }: { text: string; links: Linked[]; theme: Props["theme"]; open(link: Linked): void }) {
+function Buttons({ text, links, theme, compact, open }: { text: string; links: Linked[]; theme: Props["theme"]; compact: boolean; open(link: Linked): void }) {
   return <View style={{ gap: 6 }}>
-    <Markdown>{text}</Markdown>
+    <Body text={text} theme={theme} compact={compact} />
     {links.map(link => <Pressable key={link.path} accessibilityRole="link" accessibilityLabel={link.path} onPress={() => open(link)}
       style={({ pressed }) => ({ ...line, gap: 8, minHeight: TOUCH, paddingHorizontal: 12, borderRadius: corner.card,
         backgroundColor: blockColors(theme.colors)[pressed ? "over" : "rest"] })}>
@@ -105,11 +107,11 @@ const NOWHERE = createContext<LinkEnvironment | null>(null);
 export function registerChatPaths(client: PluginClientContext) {
   client.addTimelineRenderer({ kind: KIND, version: VERSION, schema, Component: function MessageWithPaths(props: Props) {
     const workspaceId = useAgent(props.agentId, agent => agent?.workspaceId ?? ""), base = useAgent(props.agentId, agent => agent?.cwd ?? "");
-    if (!workspaceId) return <Markdown>{props.item.data.text}</Markdown>;
+    if (!workspaceId) return <Body text={props.item.data.text} theme={props.theme} compact={props.layout.compact} />;
     return <LinkContext>{context =>
       <Message {...props} workspaceId={workspaceId} base={base ?? ""} context={context ?? NOWHERE} />}</LinkContext>;
   } });
   // Text still being written is Paseo's, which shows it as it comes.
   client.addTimelineTransformer({ id: "file-paths", query: { itemType: "assistant_message" }, transform: ({ item: { text }, phase }) =>
-    phase === "complete" && withPaths(text) ? { items: [{ type: "plugin", kind: KIND, version: VERSION, data: { text } }] } : undefined });
+    phase === "complete" && redrawn(text) ? { items: [{ type: "plugin", kind: KIND, version: VERSION, data: { text } }] } : undefined });
 }
