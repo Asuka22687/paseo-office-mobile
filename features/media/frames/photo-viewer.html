@@ -1,0 +1,22 @@
+<style>
+  * { box-sizing:border-box }
+  html,body { margin:0;height:100%;overflow:hidden }
+  body { background:var(--background);color:var(--foreground);font:var(--text) system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none }
+  #track { position:absolute;inset:0;overflow:hidden }
+  figure { position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;color:var(--muted) }
+  img { width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none }
+  #caption { position:absolute;left:50%;transform:translateX(-50%);bottom:12px;max-width:calc(100% - 32px);padding:6px 14px;border-radius:12px;pointer-events:none;
+    color:white;background:#000a;white-space:nowrap;opacity:var(--shown,1);transition:opacity .13s }
+  #caption:empty,.bare #caption { opacity:0 }
+  button { position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:12px;
+    background:#0006;color:white;font-size:24px;cursor:pointer }
+  button:disabled { display:none }
+  #previous { left:8px } #next { right:8px }
+  @media (pointer:coarse) { button { display:none } }
+</style>
+<div id="track"></div>
+<button id="previous" aria-label="Previous photo">‹</button><button id="next" aria-label="Next photo">›</button>
+<div id="caption" role="status"></div>
+<script src="words.js"></script>
+<script src="theme.js"></script>
+<script src="photo-viewer.js"></script>

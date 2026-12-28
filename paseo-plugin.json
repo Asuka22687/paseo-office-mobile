@@ -1,0 +1,46 @@
+{
+  "id": "paseo-office",
+  "name": "Paseo Office",
+  "description": "Experience Excel, PDF, Office files, a STEP and CAD viewer, Windchill PLM, and remote desktop in Paseo with a refined mobile UI inspired by One UI.",
+  "icon": "icon.png",
+  "media": [
+    "media/en/excel.png",
+    "media/en/drawing.png",
+    "media/en/plm.png",
+    "media/en/remote.png",
+    "media/en/files.png",
+    "media/en/mail.png",
+    "media/en/monitor.png"
+  ],
+  "translations": {
+    "ko": {
+      "description": "파세오에서 엑셀·PDF 오피스, STEP·CAD 뷰어, 파세오 리모트(TailRemote 원격 제어)를 One UI 감각의 모바일 UI로 경험해 보세요.",
+      "media": [
+        "media/ko/excel.png",
+        "media/ko/drawing.png",
+        "media/ko/plm.png",
+        "media/ko/remote.png",
+        "media/ko/files.png",
+        "media/ko/mail.png",
+        "media/ko/monitor.png"
+      ]
+    }
+  },
+  "build": [
+    [
+      "npm",
+      "ci",
+      "--omit=dev",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund"
+    ],
+    [
+      "node",
+      "scripts/install.cjs"
+    ]
+  ],
+  "requirements": {
+    "paseo": ">=0.22.4"
+  }
+}

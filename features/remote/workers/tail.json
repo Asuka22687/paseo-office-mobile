@@ -1,0 +1,14 @@
+{
+  "version": "2.5.1",
+  "archive": "a7ba23e4ae1d801e89138222b230451d15a4d8d79633210f8ff35c3d780b800d",
+  "files": {
+    "TailRemote.exe": "fbca9f36a50bcb1b397d54840247fac725432bdf272c03b9ec3b12e1ba8c6f27",
+    "LICENSE": "e0eedba615d5cd1b986afb6c5b3a4b1ae33713e7e9dc74d19daec5e3221f9d2e",
+    "Web/style.css": "037bd03e29ad4e305ccb3fbeee801a2883cc9a4aca89c3d75376d64b77436aaf",
+    "Web/index.html": "7e26f524cad20eae90f57cd5817904ee0c535cc4f232313667ce94df1c395452",
+    "Web/app.js": "b32455dbcbddc8523897d6db7129ce10e6615cb300c22acded90cbaba8a278b9",
+    "THIRD_PARTY_LICENSES.md": "cf62870d03d4efc427d0b6b38e3153a4e119801a6304fe8793c2d858fe1af961",
+    "Web/icon.svg": "b2f059f5e38c767e46c449316633b6265add33a790591e1baba04c303c7a1e07",
+    "Web/viewer.webmanifest": "8c9d55d31e61674f1ae5ab466565d9cfee4ca7cf7921b4c833632c25e87a4143"
+  }
+}

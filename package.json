@@ -1,0 +1,39 @@
+{
+  "name": "paseo-office",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Experience Excel, PDF, Office files, a STEP and CAD viewer, Windchill PLM, and remote desktop in Paseo with a refined mobile UI inspired by One UI.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Asuka22687/paseo-office-mobile.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepare": "npm run frames",
+    "typecheck": "npm run frames && tsc --noEmit",
+    "frames": "node scripts/build-frames.cjs",
+    "engine": "node scripts/engine.cjs"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.22.4",
+    "@tanstack/react-query": "^5.90.11",
+    "@types/node": "^22.20.7",
+    "@types/react": "~19.2.0",
+    "@types/ws": "8.18.1",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.9.3",
+    "zod": "4.6.7"
+  },
+  "dependencies": {
+    "@mlightcad/libredwg-web": "^0.9.11",
+    "esbuild": "0.28.2",
+    "jszip": "^3.10.2",
+    "werift": "0.29.4",
+    "ws": "8.20.0"
+  }
+}

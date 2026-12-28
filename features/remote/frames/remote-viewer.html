@@ -1,0 +1,106 @@
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+  :root { --surface0:#1e1e1c;--surface1:#262624;--surface2:#31312e;--border:#3a3a37;--foreground:#fafafa;--foregroundMuted:#a1a1aa;--accent:#3b82f6;--accentForeground:#fff;--statusDanger:#ef4444;--statusSuccess:#22c55e;--rest:#262624;--over:#333330;--block:#2b2b29;--soft:#3b82f633 }
+  * { box-sizing:border-box;-webkit-tap-highlight-color:transparent }
+  html,body { margin:0;height:100%;overflow:hidden;background:var(--surface0);color:var(--foreground);font:15px/1.4 system-ui,sans-serif;
+    user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none }
+  [hidden] { display:none!important }
+  #app { position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;display:flex;flex-direction:column }
+  #stage { position:relative;flex:1;min-height:0;overflow:hidden;outline:0 }
+  video,#frame,#still,#cursor,#ring { position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none }
+  video { max-width:none } #cursor { z-index:2;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 1px 1px #000);will-change:transform }
+  #ring { z-index:1;width:72px;height:72px;margin:-36px;border-radius:50%;background:#9ca3af66;border:1.5px solid #fff8 }
+  svg { width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none }
+  button { font:inherit;color:inherit;background:none;border:0;padding:0;touch-action:manipulation } button:disabled { opacity:.5 }
+  #bar,#row { flex:none;display:flex;align-items:center;background:var(--rest) }
+  #bar { height:52px;padding:0 6px } #bar button { flex:1;min-width:0;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--foregroundMuted) }
+  #bar [data-number] { position:relative }
+  #bar [data-number]::after { content:attr(data-number);position:absolute;top:1px;left:calc(50% + 8px);font-size:11px;font-weight:600;color:var(--ink,var(--accent));background:var(--surface1);border-radius:4px;padding:0 2px }
+  /* Named the first few times, where a finger can still reach every button as before. */
+  #bar.named { height:62px } #bar.named button { height:54px;align-content:center;gap:3px } #bar.named button::before { content:attr(data-name);order:1;font-size:11px;line-height:14px;letter-spacing:-.3px;white-space:nowrap }
+  #bar button:active,#row [data-do]:active { background:var(--over);color:var(--foreground) }
+  #arrow { position:absolute;right:12px;bottom:12px;z-index:3;width:40px;height:40px;display:grid;place-items:center;background:var(--rest);box-shadow:0 2px 10px #0004;border-radius:20px;color:var(--foregroundMuted) }
+  #row { gap:6px;padding:6px 8px } #row button { flex:1;height:40px;border-radius:12px;display:grid;place-items:center } #row [data-do] { color:var(--foregroundMuted) }
+  #row [data-hold],#pad button { background:var(--over);font-size:14px;font-weight:500 } #row [data-hold] { flex:1.4 } #row [data-hold] svg { width:16px;height:16px }
+  #row .on,#row .lock { background:var(--accent);color:var(--accentForeground) } #row .lock { box-shadow:inset 0 -3px var(--accentForeground) }
+  #pad { flex:none;background:var(--rest);display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:0 8px 10px } #pad button { height:42px;min-width:0;border-radius:12px;touch-action:none;display:grid;place-items:center }
+  #pad button.down { background:var(--border);background:color-mix(in srgb,var(--over),var(--foreground) 24%) } [data-do="more"] svg { stroke-width:3 } #pad hr { grid-column:1/-1;border:0;margin:0;height:2px } #pad svg { width:18px;height:18px }
+  /* What is seen is from before, and only leaving still does something. */
+  .lost #still { opacity:.45 } .lost #bar button:not([data-do="leave"],[data-do="hide"]) { opacity:.35;pointer-events:none }
+  @media (max-height:520px) { #bar,#bar.named { height:44px } #bar button,#bar.named button { height:38px } #bar.named button::before { content:none } #row { padding:4px 8px } #row button { height:34px } #pad { gap:4px;padding-bottom:4px } #pad button { height:30px } }
+  #field { position:absolute;left:0;bottom:0;width:100%;height:44px;opacity:0;border:0;padding:0;resize:none;font-size:16px;z-index:-1;pointer-events:none }
+  #typing { position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;background:var(--rest);box-shadow:0 2px 12px #0005;border-radius:14px;padding:4px 12px;font-size:20px;pointer-events:none }
+  #state { position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:9;width:max-content;max-width:90%;background:var(--rest);box-shadow:0 2px 12px #0005;border-radius:14px;padding:8px 12px;font-size:14px;pointer-events:none }
+  #state:empty,#typing:empty,p:empty { display:none }
+  .notice { position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:4;width:min(calc(100% - 16px),480px);display:flex;align-items:center;gap:8px;background:var(--rest);box-shadow:0 2px 12px #0005;border-radius:16px;padding:8px 4px 8px 12px }
+  .notice p { flex:1;margin:0;font-size:13px } .notice .button { height:34px;flex:none } .notice [data-icon] { width:36px;height:36px;display:grid;place-items:center;color:var(--foregroundMuted);flex:none }
+  #hint:not([hidden])~#state { top:76px } #notice:not([hidden])~#hint,#notice:not([hidden])~#state { top:calc(var(--told,60px) + 16px) } #notice:not([hidden])~#hint:not([hidden])~#state { top:calc(var(--told,60px) + 80px) }
+  #shade { position:absolute;inset:0;z-index:6;background:#0008;display:flex;justify-content:center;align-items:flex-end;touch-action:auto }
+  #sheet { width:min(100%,520px);max-height:80%;overflow:auto;background:var(--surface0);border-radius:28px 28px 0 0;padding:10px 10px 16px;touch-action:pan-y;scrollbar-width:none }
+  #sheet::before { content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--border);margin:0 auto 8px }
+  #sheet h2 { margin:0;padding:8px 14px 12px;font-size:17px;font-weight:600 } #sheet h3 { margin:0;padding:14px 14px 8px;font-size:12px;font-weight:600;color:var(--foregroundMuted) }
+  .item { display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:7px 14px;border-radius:16px;text-align:left } .item:active { background:var(--over) } .item.on:not(:has(b)) { color:var(--ink,var(--accent));font-weight:600 }
+  .item svg,.item .keys,.item small { color:var(--foregroundMuted) } .item svg { width:18px;height:18px } .item span { flex:1 } .item small { display:block;font-size:12px } .item .keys { font-size:12px }
+  .item .tick { visibility:hidden } .item.on .tick { visibility:visible;color:var(--ink,var(--accent)) }
+  .item b { width:36px;height:20px;border-radius:10px;background:var(--border);background:color-mix(in srgb,var(--surface0),var(--foreground) 24%);padding:2px;flex:none } .item b::after { content:"";display:block;width:16px;height:16px;border-radius:8px;background:#fff } .item.on b { background:var(--accent) } .item.on b::after { margin-left:16px }
+  .button { height:40px;padding:0 16px;border-radius:20px;background:var(--over);font-size:14px;font-weight:600 } .button:active { opacity:.85 }
+  .main { background:var(--accent);color:var(--accentForeground) } .main:active { background:var(--accent);opacity:.85 }
+  #start { position:absolute;inset:0;z-index:5;display:flex;background:var(--surface0);overflow:auto;touch-action:auto }
+  #start main { width:min(100%,360px);margin:auto;padding:24px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center }
+  #start h1 { font-size:17px;font-weight:600;margin:0;overflow-wrap:anywhere }
+  #start p { margin:0;font-size:14px;color:var(--foregroundMuted);white-space:pre-line;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text }
+  #start .button { width:100%;height:44px;border-radius:22px;margin-top:12px }
+  #start #idle { width:min(100%,520px);margin:0 auto;padding:20px 16px 28px;align-items:stretch;gap:0;text-align:left } #start #idle h1 { font-size:20px;padding:0 4px 14px }
+  #leave { width:44px;height:44px;margin:-12px 0 -12px -14px;vertical-align:middle } #leave svg { width:22px;height:22px }
+  
+  #trouble { margin-bottom:14px;padding:12px 14px;border-radius:16px;background:linear-gradient(color-mix(in srgb,var(--statusDanger) 14%,transparent),color-mix(in srgb,var(--statusDanger) 14%,transparent)) var(--rest) } #trouble p { color:var(--foreground) }
+  #trouble div { display:flex;gap:8px;margin-top:12px } #start #trouble .button { width:auto;flex:1;margin:0 }
+  #pcs { display:flex;flex-direction:column;margin:0 -6px }
+  .pc { display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 14px;text-align:left;border-radius:16px;position:relative } .pc + .pc::before { content:"";position:absolute;left:50px;right:14px;top:0;height:1px;background:color-mix(in srgb,transparent,var(--foreground) 10%) } .pc:active { background:var(--surface2);background:color-mix(in srgb,var(--surface0),var(--foreground) 14%) }
+  .pc svg { color:var(--foregroundMuted) } .pc svg:first-child { width:22px;height:22px } .pc svg:last-child:not(:first-child) { width:18px;height:18px } .pc:disabled { opacity:1 } .pc:disabled b,.pc:disabled svg { opacity:.5 }
+  .pc span { flex:1;min-width:0;overflow-wrap:anywhere } .pc b { display:block;font-weight:500;font-size:16px }
+  .pc small { display:flex;align-items:center;gap:6px;font-size:13px;color:var(--foregroundMuted) } .pc small::before { content:"";width:7px;height:7px;border-radius:50%;background:var(--border);flex:none } .pc.on small::before { background:var(--statusSuccess) }
+  .spin { width:24px;height:24px;margin-bottom:6px;border:2px solid var(--border);border-top-color:var(--foregroundMuted);border-radius:50%;animation:spin .8s linear infinite } @keyframes spin { to { transform:rotate(1turn) } }
+</style>
+<div id="app">
+  <div id="stage" tabindex="-1">
+    <video autoplay muted playsinline disablepictureinpicture></video><canvas id="frame" hidden></canvas><canvas id="still" hidden></canvas><div id="ring" hidden></div><canvas id="cursor" width="1" height="1" hidden></canvas>
+    <div id="typing"></div>
+    <button id="arrow" hidden aria-label="Show toolbar" data-icon="up"></button>
+  </div>
+  <textarea id="field" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="enter" aria-label="Input"></textarea>
+  <div id="row" hidden>
+    <button data-do="bar" aria-label="Hide keyboard" data-icon="down"></button>
+    <button data-hold="ShiftLeft">Shift</button><button data-hold="ControlLeft">Ctrl</button><button data-hold="AltLeft">Alt</button><button data-hold="MetaLeft" aria-label="Windows key" data-icon="windows"></button>
+    <button data-do="more" aria-label="More keys" data-icon="more"></button>
+  </div>
+  <div id="pad" hidden></div>
+  <div id="bar" hidden>
+    <button data-do="leave" data-name="End" aria-label="Disconnect from PC" data-icon="close"></button><button data-do="screens" data-name="Screen" aria-label="Screen" data-icon="screens"></button>
+    <button data-do="type" data-name="Keyboard" aria-label="Keyboard" data-icon="keyboard"></button><button data-do="mode" data-name="Controls" aria-label="Control mode" data-icon="mouse"></button>
+    <button data-do="quick" data-name="Actions" aria-label="Quick actions" data-icon="quick"></button><button data-do="shortcuts" data-name="Shortcuts" aria-label="Shortcuts" data-icon="shortcuts"></button>
+    <button data-do="hide" data-name="Hide" aria-label="Hide bar" data-icon="down"></button>
+  </div>
+  <div id="notice" class="notice" hidden><p></p><button class="button main">Approve</button><button aria-label="Dismiss" data-icon="close"></button></div>
+  <div id="hint" class="notice" hidden><p></p><button class="button main"></button><button aria-label="Dismiss" data-icon="close"></button></div>
+  <div id="shade" hidden><div id="sheet"></div></div>
+  <div id="state"></div>
+  <input id="files" type="file" multiple hidden>
+  <div id="start">
+    <main id="idle">
+      <h1><button id="leave" aria-label="Exit" hidden></button>Remote</h1>
+      <section id="trouble" hidden><p id="why"></p><div><button id="again" class="button main">Reconnect</button><button id="auto" class="button" hidden>Auto-connect</button></div></section>
+      <section id="pcs"><button id="go" class="pc"><span><b id="name">This PC</b></span></button></section>
+    </main>
+    <main id="busy" hidden><div class="spin"></div><h1 id="to"></h1><p id="step"></p><button id="stop" class="button">Cancel</button></main>
+  </div>
+</div>
+<script src="words.js"></script>
+<script src="remote-api.js"></script>
+<script src="remote-player.js"></script>
+<script src="remote-link.js"></script>
+<script src="remote-wire.js"></script>
+<script src="remote-session.js"></script>
+<script src="remote-touch.js"></script>
+<script src="remote-keys.js"></script>
+<script src="remote-viewer.js"></script>
