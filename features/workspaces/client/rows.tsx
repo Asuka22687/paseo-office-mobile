@@ -16,7 +16,7 @@ export interface Look { colors: NativeColors; compact: boolean; /** Without a po
 export interface Acts {
   open(space: Space): void; openJob(job: Job): void; pick(space: Space): void; menu(space: Space, event: GestureResponderEvent): void;
   /** Held in this block of the list. */ hold(block: string, space: Space): void;
-  /** Shows what stands under one, or closes it. */ unfold(space: Space): void;
+  /** Shows what stands under one there, or closes it. */ unfold(block: string, space: Space): void;
   fold(block: string): void; /** Held, a block can be pulled, or in it a project nothing was begun in. Let go where it was, a project brings its menu. */ lift(block: string, event: GestureResponderEvent, project?: Project): void; /** All of a block, or in it of what stands under one. */ more(block: string, under?: Space): void;
   /** What can be done with a project. */ project(project: Leaving, event: GestureResponderEvent): void;
   begin(projects: Project[], event: GestureResponderEvent): void; /** Without a project, on this PC. */ beginLoose(host: string): void;
@@ -114,7 +114,7 @@ export const SpaceRow = memo(function SpaceRow({ look, acts, block, space, used,
       <Text style={{ marginRight: jobs ? compact ? 30 : 22 : 0, fontSize: size.small, color: colors.foregroundMuted, opacity: bare ? 0 : 1 }}>{used}</Text>
     </BlockRow>
     {jobs && <View style={{ position: "absolute", right: compact ? 4 : 5 }}>
-      <Extra look={look} icon={unfolded ? "ChevronUp" : "ChevronDown"} size={compact ? 16 : 14} label={unfolded ? t("Collapse") : t("Expand")} name={unfolded ? t("Collapse subagents of {0}", space.title) : t("Expand subagents of {0}", space.title)} open={!!unfolded} color={colors.foregroundMuted} onPress={() => acts.unfold(space)} />
+      <Extra look={look} icon={unfolded ? "ChevronUp" : "ChevronDown"} size={compact ? 16 : 14} label={unfolded ? t("Collapse") : t("Expand")} name={unfolded ? t("Collapse subagents of {0}", space.title) : t("Expand subagents of {0}", space.title)} open={!!unfolded} color={colors.foregroundMuted} onPress={() => acts.unfold(block, space)} />
     </View>}
     {menu && <View style={{ position: "absolute", right: jobs ? 31 : 5 }}>
       <Extra look={look} icon="Ellipsis" label={t("Menu")} name={t("{0} menu", space.title)} color={colors.foreground} seen={bare} onPress={event => acts.menu(space, event)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)} />

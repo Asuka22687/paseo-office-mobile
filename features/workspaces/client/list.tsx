@@ -20,7 +20,7 @@ import { listMemory } from "../shared";
 import { Block } from "./block";
 import { PROJECTS, useDrag } from "./drag";
 import { HostButton } from "../../../kit/inside/host-button";
-import { allOf, named, settled } from "./family";
+import { named, settled, treeOf } from "./family";
 import { arrange, cut, folds, heard, IDLE_DAYS, isBusy, isIdle, isResting, looseOf, moves, placedBy, questionOf, reorder, sectionsOf, settle, single, sortPcs, waitingOn, workingOn, type Pc, type Section, type Space } from "./model";
 import { canBeginLoose, doorsOf, hostOf, useBoard, useHands } from "./paseo";
 import { OffPc, PcChoice, pcMenu } from "./pcs";
@@ -180,9 +180,9 @@ export function WorkspaceList(props: SidebarViewProps) {
       else drag.lift(block, keysOf(shownOf(section)), space.key, () => pickOne(space));
     },
     fold: block => block === "empty" ? setOpen(open => toggle(open, block)) : block === "busy" ? foldBusy() : change(memory => ({ ...memory, folded: [...toggle(memory.folded, block)] })),
-    unfold: ({ key }) => setOpen(open => toggle(open, key)),
+    unfold: (block, space) => setOpen(open => toggle(open, treeOf(block, space))),
     // Closed from its end, a long one would leave the list somewhere among what comes after it.
-    more: (block, under) => { const key = under ? allOf(under.key) : block; if (open.has(key)) drag.reveal(PROJECTS, block); setOpen(open => toggle(open, key)); },
+    more: (block, under) => { const key = under ? treeOf(block, under, true) : block; if (open.has(key)) drag.reveal(PROJECTS, block); setOpen(open => toggle(open, key)); },
     beginLoose: doors.beginLoose,
     lift(block, event, project) {
       const section = blocks.find(({ key }) => key === block)!, own = project ? single(project) : section.kind === "project" && section, still = own ? () => projectMenu(own, event) : undefined;
@@ -220,7 +220,7 @@ export function WorkspaceList(props: SidebarViewProps) {
         {compact && first}
         {own && lost(own.id) && !picking && <OffPc look={look} onDrop={() => drop(own)} />}
         {blocks.map(section => <Block key={section.key} look={look} acts={acts} section={section} now={now} pcs={pcs} mixed={several && !own} folded={isFolded(section)} opened={open.has(section.key)} filtered={!!filter} loose={loose}
-          trees={section.spaces.flatMap(({ key, jobs }) => jobs ? [key, allOf(key)].filter(key => open.has(key)) : [])}
+          trees={section.spaces.flatMap(space => space.jobs ? [treeOf(section.key, space), treeOf(section.key, space, true)].filter(key => open.has(key)) : [])}
           here={section.spaces.some(({ key }) => key === doors.here) ? doors.here : null} picked={picking && section.spaces.flatMap(({ key }) => picking.keys.has(key) ? [key] : [])}
           add={drag.add} laid={drag.laid} lifted={drag.lifted && (drag.lifted.list === section.key || drag.lifted.id === section.key) ? drag.lifted : null} />)}
         {!sections.length && <Text style={{ padding: 24, textAlign: "center", fontSize: size.text, color: colors.foregroundMuted }}>

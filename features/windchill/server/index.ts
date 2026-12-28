@@ -128,7 +128,6 @@ async function note(): Promise<Note> {
 }
 
 export function registerWindchill(server: FeatureServer) {
-
   const lookups = lookupWorker();
   // Temporary Windchill URLs stay on the host. Only a server preview can add entries.
   const hints = new Map<string, { file: unknown; expires: number }>();

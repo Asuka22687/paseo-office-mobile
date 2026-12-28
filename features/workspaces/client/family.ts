@@ -30,5 +30,8 @@ export function branches(jobs: readonly Job[], open: boolean): { shown: Job[]; r
   const at = open ? all.length : Math.max(SHOWN, all.filter(job => level(job) < 2).length);
   return { shown: all.slice(0, at), rest: all.slice(at) };
 }
-/** The name of what all of those under one are remembered to be shown by. */
-export const allOf = (key: string) => "all of " + key;
+/**
+ * What one is remembered by to be opened to those under it, and with `all` to every one of them. While something goes on in it, it stands at the top as
+ * well, and is opened in each place by itself. There it stays open as one of them begins to ask something, which takes it from what is at work to what waits.
+ */
+export const treeOf = (block: string, { key }: Space, all = false) => [all ? "all" : "some", "under", block === "wants" ? "busy" : block, key].join(" ");

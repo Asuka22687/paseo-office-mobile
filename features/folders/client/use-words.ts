@@ -8,7 +8,7 @@ import { type Folder, spotOf } from "./use-folder";
 
 /** What stands in the search box: a path to go to, or words to look for in the folder and below. */
 export function useWords({ now, state, update, root, sort, descending, query, setQuery }: Folder,
-  { host, compact, recent, hidden }: { host: string; compact: boolean; recent: ReturnType<typeof useRecent>; /** Another tab is in front. */ hidden: boolean }) {
+  { host, compact, recent }: { host: string; compact: boolean; recent: ReturnType<typeof useRecent> }) {
   const typed = typedText(query), pathMode = /^(?:[/~]|\\\\|[A-Za-z]:(?:[\\/]|$))/.test(typed);
   const searching = typed.length > 0 && !pathMode && root !== THIS_PC;
   // In 내 PC the words wait for the place to look in.
@@ -29,7 +29,7 @@ export function useWords({ now, state, update, root, sort, descending, query, se
   const rememberSearch = () => { if (searching && typed !== searches[0]) recent.remember({ searches: typed }); };
   // How far back the last search is, for the way there in one tap.
   const stepsToSearch = searching ? 0 : [...state.back ?? []].reverse().findIndex(spot => spotOf(spot).query) + 1;
-  const search = useFolderSearch({ host, root, query: typed, enabled: searching, keep: true, hidden, showHidden: state.showHidden, sort, descending });
+  const search = useFolderSearch({ host, root, query: typed, enabled: searching, keep: true, showHidden: state.showHidden, sort, descending });
   const matches = search.data?.matches;
   // The PC sends the best of the wanted order. What is on screen sorts them as every other folder.
   const matchRows = useMemo(() => [...matches ?? []].sort(compareEntries(sort, descending))

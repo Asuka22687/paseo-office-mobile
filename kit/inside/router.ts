@@ -2,7 +2,7 @@ import { type Fiber, looked, LOOKS_MS } from "./tree";
 import { t } from "../../core/shared/words";
 
 /** What leads from page to page. It is one for the whole app, and nothing else there can `dismissTo`. */
-export interface Router { navigate(href: string): void; dismissTo(href: string): void }
+export interface Router { navigate(href: string): void; dismissTo(href: string): void; canGoBack(): boolean; back(): void; replace(href: string): void }
 const isRouter = (one: Partial<Router> | null | undefined): one is Router => typeof one?.dismissTo === "function";
 /** The state of a component is a chain of its hooks, and an effect has there what it depends on. */
 interface Hook { memoizedState?: { deps?: unknown } | null; next?: Hook | null }

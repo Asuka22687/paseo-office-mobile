@@ -182,10 +182,10 @@ export function sectionsOf(spaces: Space[], known: Project[], { online, only, or
   const parts = new Map<Section, Space[]>(), under = new Map<string, Job[]>();
   if (gather) for (const job of jobs) under.get(job.at.key)?.push(job) ?? under.set(job.at.key, [job]);
   for (const space of spaces.filter(isIn)) {
-    // It is told of at the top, and does not leave its place for that: there its mark says the same.
-    if (gather && wants(space)) waiting.spaces.push(space);
-    if (gather && works(space)) busy.spaces.push(space);
     const own = space.project ? sectionOf.get(space.project.key)! : noneOf(space.host), part = parts.get(own), jobs = under.get(space.key), whole = jobs ? withJobs(space, { jobs }) : space;
+    // It is told of at the top, and does not leave its place for that: there its mark says the same.
+    if (gather && wants(space)) waiting.spaces.push(whole);
+    if (gather && works(space)) busy.spaces.push(whole);
     if (part) part.push(whole); else parts.set(own, [whole]);
     used.set(own, Math.max(used.get(own) ?? 0, space.used));
     (space.pinned ? pinned : own).spaces.push(whole);

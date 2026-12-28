@@ -7,7 +7,7 @@ import { z } from "zod";
 import { IN_THE_WAY, REJECTED, type GitAction, type GitChange, type GitCommit, type gitPanelParams, type GitStatus } from "../shared";
 import { extensionOf } from "../../../core/shared/file-types";
 import { useAwake } from "../../../kit/awake";
-import { useAndroidBack, useInFront } from "../../../kit/back";
+import { useAndroidBack } from "../../../kit/back";
 import { Between, Floating } from "../../../kit/design/float";
 import { useKeyboard } from "../../../kit/keyboard";
 import { ActionBar, blockColors, blockOf, Header, ink, lifted, line, raised, Segments, TextButton } from "../../../kit/design/look";
@@ -17,7 +17,7 @@ import { Enter } from "../../../kit/design/motion";
 import { Split } from "../../../kit/design/split";
 import { UndoLine } from "../../../kit/transfers";
 import { useStable } from "../../../kit/use-stable";
-import { tabVisible } from "../../../kit/visible";
+import { useInFront } from "../../../kit/front";
 import { IconButton } from "../../../kit/design/ui";
 import { viewerFor } from "../../../kit/viewer/registry";
 import { useMenu } from "../../../kit/design/menu";
@@ -50,13 +50,13 @@ const unsettled = ({ text }: Notice) => /충돌|겹칩니다|conflict|overlap/i.
 export function GitPanel({ theme, layout, host, workspaceId, params, revision, tab }: PluginWorkspacePanelProps<z.infer<typeof gitPanelParams>>) {
   const colors = useMemo(() => nativeColors(theme), [theme]), compact = layout.compact;
   const toast = useToast(), workspaceLayout = useWorkspaceLayout(workspaceId);
-  const visible = useMemo(() => tabVisible(tab.id, "any"), [tab.id]), shown = useWorkspaceLayout(workspaceId, visible), active = useInFront() && shown;
+  const inFront = useInFront();
   const directory = useWorkspace(workspaceId, workspace => workspace.directory);
   const [state, setState] = useTabState(tab, stateSchema, { root: null, tab: "changes", all: true, draft: "" } as State);
   const path = state.root ?? directory, desk = useDesk(`${host.id} ${tab.id}`, state), { drafts, notice, busy } = desk;
-  const { query, status, refresh, act, cancel, latest, setNotice } = useWork(host.id, desk, path, useAwake() && active);
+  const { query, status, refresh, act, cancel, latest, setNotice } = useWork(host.id, desk, path, useAwake() && inFront);
   const update = (patch: Partial<State>) => setState(desk.state = { ...desk.state, ...patch });
-  const [width, setWidth] = useState(0), wide = width >= WIDE, { box: panel, measure, covered: keyboard, open: typing } = useKeyboard(active);
+  const [width, setWidth] = useState(0), wide = width >= WIDE, { box: panel, measure, covered: keyboard, open: typing } = useKeyboard(inFront);
   const menus = useMenu(theme, compact), [ask, setAsk] = useState<Ask | null>(null), [picker, setPicker] = useState<Place | null>(null);
   const [find, setFind] = useState<string | null>(null), toTop = useRef<() => void>(null), [file, setFile] = useState<string | null>(null), [commit, setCommit] = useState<GitCommit | typeof WORK | null>(null), [repo, setRepo] = useState<string | null>(null), [hubCommit, setHubCommit] = useState<GitCommit | null>(null);
   const openRepo = useStable((next: string, only?: State["tab"]) => {
@@ -110,8 +110,7 @@ export function GitPanel({ theme, layout, host, workspaceId, params, revision, t
   /** A commit over the repository on GitHub it is of. */
   const inner = state.tab === "github" && repo ? hubCommit : null;
   const closeDetail = () => state.tab === "changes" ? setFile(null) : state.tab === "history" ? setCommit(null) : inner ? setHubCommit(null) : setRepo(null);
-  const claimBack = useAndroidBack(active, () => {
-    if (!visible(workspaceLayout.get())) return false;
+  const claimBack = useAndroidBack(true, () => {
     if (ask) return setAsk(null);
     if (picker) return setPicker(null);
     if (detail && (!wide || inner)) return closeDetail();

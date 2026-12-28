@@ -47,12 +47,6 @@ export function workerPath(script: string): string {
   return file.length ? join(pluginDirectory(), "features", feature, "workers", ...file) : join(pluginDirectory(), "workers", script);
 }
 
-/** The folder of every downloaded version, the running one first. An update leaves out what is not in Git. */
-export function pluginCopies(): string[] {
-  const home = paseoHome();
-  return [pluginDirectory(), ...list(join(home, "plugins", PLUGIN_ID)).map(version => join(version, "checkout"))];
-}
-
 /** Ends a worker together with the programs it started, such as FreeCAD's Python. */
 export function killTree(child: ChildProcess) {
   if (!child.pid || child.exitCode !== null) return;

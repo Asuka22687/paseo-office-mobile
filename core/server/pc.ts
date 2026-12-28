@@ -15,7 +15,7 @@ export function registerPc(server: PluginServerContext, on: PluginSettings<typeo
     let last = Promise.resolve(), again: ReturnType<typeof setTimeout> | undefined;
     async function send() {
       const [state, ...rest] = await Promise.all([on.read(), ...[...lent].map(async ([name, one]) => [name, await one.read()] as const)]);
-      if (!signal.aborted) await push({ ...Object.fromEntries(rest), features: state.status === "ready" ? state.values : NONE });
+      if (!signal.aborted) await push({ ...Object.fromEntries(rest), host: server.host.id, features: state.status === "ready" ? state.values : NONE });
     }
     // One after the other, or an older answer could arrive last.
     const tell = () => {

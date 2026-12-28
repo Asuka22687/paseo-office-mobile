@@ -12,12 +12,11 @@ const offered = defineSettings({ id: "sidebar-view", scope: "device", version: 1
 
 /**
  * Adds the list that stands in place of Paseo's own, and returns what puts it there the first time. It draws nothing, but needs to stand somewhere.
- * A Paseo that takes no such list, or not this one, keeps its own, and all else of the plugin is there as before.
+ * Where Paseo refuses it, its own list stays, and all else of the plugin is there as before.
  */
 export function addSidebarView(client: PluginClientContext, { id, sidebarView }: ClientFeature) {
-  const { Component, works, ...about } = sidebarView!, views = client.sidebarView;
+  const { Component, ...about } = sidebarView!, views = client.sidebarView;
   try {
-    if (works?.() === false) throw Error("this Paseo has not all that it needs");
     client.addSidebarView({ id, ...about, Component: props => <Component {...props} theme={legible(props.theme)} leave={() => views.selectDefault()} /> });
   } catch (error) {
     console.warn(`[paseo-office] ${id} is not in the sidebar:`, error);
@@ -47,7 +46,7 @@ export function addSidebarView(client: PluginClientContext, { id, sidebarView }:
 /** Turns the list on and off for this device, as Paseo's own settings do under the looks of the app. */
 export function ViewSwitch({ client, feature: { id, sidebarView } }: { client: PluginClientContext; feature: ClientFeature }) {
   const views = client.sidebarView, on = useSyncExternalStore(listener => views.subscribe(listener), () => views.isActive(id));
-  if (!sidebarView || sidebarView.works?.() === false) return null;
+  if (!sidebarView) return null;
   return <SettingsSection title={t("Left sidebar")} info={t("This device only")}>
     <SettingsCard><SettingsSwitch label={sidebarView.title} hint={sidebarView.description} value={on} onValueChange={on => void (on ? views.select(id) : views.selectDefault())} /></SettingsCard>
   </SettingsSection>;

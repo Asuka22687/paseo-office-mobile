@@ -1,11 +1,11 @@
 import type { ClientFeature } from "../../../core/client/feature";
-import { placed } from "../../../core/client/start";
+import { placedTab } from "../../../kit/front";
 import { deferred } from "../../../kit/design/ui";
 import { gitPanelParams } from "../shared";
 import { ChangesToGit } from "./pill";
 import { t } from "../../../core/shared/words";
 
-const GitPanel = placed(deferred(async () => (await import("./panel")).GitPanel));
+const GitPanel = placedTab(deferred(async () => (await import("./panel")).GitPanel));
 export const git: ClientFeature = { id: "git", tab: "git", register(client) {
   // Being allowed in the main area also puts it in Paseo's "+" menu there.
   client.addWorkspacePanel({

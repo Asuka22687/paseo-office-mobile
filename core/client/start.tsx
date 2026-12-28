@@ -1,13 +1,11 @@
-import type { PluginTheme } from "../../host/contract";
 import type { PluginClientContext, PluginScreenProps, PluginSurfaceProps } from "../../host/client";
-import type { ComponentType } from "react";
 import { View } from "react-native";
 import { LEAVE } from "../../kit/escape";
 import { addFileActions } from "../../kit/file-actions";
+import { placed, SwipeGuard, useInFront } from "../../kit/front";
 import { FullScreen } from "../../kit/inside/full-screen";
 import { usePage } from "../../kit/pages";
 import { addFarScreen, lendPc } from "../../kit/pcs";
-import { SwipeGuard, useInFront } from "../../kit/inside/swipe-guard";
 import { legible } from "../../kit/design/tokens";
 import { registerFileViewers } from "../../kit/viewer/for-file";
 import { addViewers } from "../../kit/viewer/registry";
@@ -19,28 +17,20 @@ import { addSidebarView } from "./sidebar-view";
 import { Feature, FeatureSettings } from "./toggles";
 import { t } from "../shared/words";
 
-/** With a guard that holds nothing, for `useInFront` to know where it is. */
-export function placed<Props extends { theme: PluginTheme }>(Panel: ComponentType<Props>) {
-  return (props: Props) => <><SwipeGuard active={false} /><Panel {...props} theme={legible(props.theme)} /></>;
-}
-
 /** All pages in one screen of Paseo, so that going from one to another keeps what each was showing. */
-function pageScreen(initial: string, pages: ClientFeature[]) {
-  return function PageScreen(given: PluginScreenProps) {
-    const props = { ...given, theme: legible(given.theme) };
-    const { active, visited, backToStart } = usePage(props.host.id, initial), inFront = useInFront();
-    return <FullScreen layout={props.layout} theme={props.theme}>{leave => <><SwipeGuard active />{pages.map(feature => {
-      const { id, page } = feature;
-      if (!page || !visited.includes(id)) return null;
-      return <View key={id} style={{ flex: 1, display: active === id ? "flex" : "none" }}>
-        <Feature feature={feature} host={props.host.id} theme={props.theme}>
-          {/* Under a screen opened over it, a page rests as it does behind the other page. */}
-          <page.Screen {...props} hidden={active !== id || !inFront} backToStart={backToStart} leave={leave} />
-        </Feature>
-      </View>;
-    })}</>}</FullScreen>;
-  };
-}
+const pageScreen = (initial: string, title: string, pages: ClientFeature[]) => placed(function PageScreen(props: PluginScreenProps) {
+  const { active, visited, backToStart } = usePage(props.host.id, initial), inFront = useInFront();
+  return <FullScreen layout={props.layout} host={props.host} theme={props.theme} title={title}>{leave => <><SwipeGuard active />{pages.map(feature => {
+    const { id, page } = feature;
+    if (!page || !visited.includes(id)) return null;
+    return <View key={id} style={{ flex: 1, display: active === id ? "flex" : "none" }}>
+      <Feature feature={feature} host={props.host.id} theme={props.theme}>
+        {/* Under a screen opened over it, a page rests as it does behind the other page. */}
+        <page.Screen {...props} hidden={active !== id || !inFront} backToStart={backToStart} leave={leave} />
+      </Feature>
+    </View>;
+  })}</>}</FullScreen>;
+});
 
 /** Everything the plugin adds to the app: what the features of the list have, in their order. */
 export function start(client: PluginClientContext, list: ClientFeature[]) {
@@ -67,7 +57,7 @@ export function start(client: PluginClientContext, list: ClientFeature[]) {
   // A function each, not a loop: the phone has one variable for all rounds of a loop, and every button became the last one's.
   pages.forEach((feature, index) => {
     const { id, page } = feature;
-    client.addScreen({ id, title, Component: pageScreen(id, pages) });
+    client.addScreen({ id, title, Component: pageScreen(id, title, pages) });
     client.addSidebarHeaderItem({ id, title: page!.title, Component: props => <>
       {index === 0 && FirstView && <FirstView />}
       <PageButton {...props} feature={feature} />

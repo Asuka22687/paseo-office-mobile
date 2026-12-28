@@ -21,7 +21,7 @@ Every screen keeps content in the upper area and places controls along the botto
 
 ![The sidebar on a phone, with one part enlarged: three subagents unfolded as branches beneath the workspace that called them](media/en/workspaces.png)
 
-The workspace list in the sidebar puts whatever needs your answer at the top, with what is running right below. When an AI calls other agents to work in the same workspace, they gather beneath it as branches and fold into a single line however many there are. Unfold it to see questions first, then what is running, what failed, and what is done, and tap one to open its chat. The subagents that Claude Code or Codex runs inside its own chat join the same tree from Paseo 0.22.5.
+The workspace list in the sidebar puts whatever needs your answer at the top, with what is running right below. When an AI calls other agents to work in the same workspace, they gather beneath it as branches and fold into a single line however many there are. Unfold it to see questions first, then what is running, what failed, and what is done, and tap one to open its chat. The subagents that Claude Code or Codex runs inside its own chat join the same tree. It unfolds wherever the chat stands: under what needs you, under what is running, and in its project.
 
 An agent that was given a workspace of its own is not a branch. It keeps its own row, marked with `↳` and the name of the chat that asked, and comes up under **Needs attention** only when it has a question for you.
 
@@ -84,7 +84,7 @@ The interface follows the language of the Paseo app, which follows your system u
 
 ## Setup
 
-You need a Windows PC with Paseo 0.22.4 or later, Node.js 22 or later, npm and Git.
+You need a Windows PC with Paseo 0.23.0 or later, Node.js 22 or later, npm and Git. The Paseo app on your phone has to be 0.23.0 or later as well.
 
 ```sh
 paseo plugin add https://github.com/Asuka22687/paseo-office-mobile
@@ -132,7 +132,7 @@ Install it only on a PC you trust, and share access only with people who may use
 
 - File and Git actions change files on the PC. Outlook sends mail as the signed-in user. Remote control gives full use of the desktop.
 - The Windchill account is stored in plain text in `windchill.env`, for the Windows user who runs Paseo.
-- Documents with a password or a sensitivity label are opened by Office on the PC, with the rights of the signed-in user. The plugin never removes a label.
+- Documents with a password or a sensitivity label are opened by Office on the PC, with the rights of the signed-in user. The plugin never removes a label. It leaves these documents out of AI attachments and refuses a message that names one as `@"file"`.
 - Installing on Windows downloads a pinned [TailRemote](https://github.com/LewisOrton/tailremote) release and checks its hashes, even when remote control stays off. TailRemote is a separate program under AGPL-3.0.
 
 ## Credits

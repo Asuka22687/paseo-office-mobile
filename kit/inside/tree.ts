@@ -16,7 +16,7 @@ export interface Fiber {
   return: Fiber | null; child: Fiber | null; sibling: Fiber | null;
   /** React keeps two of each, and draws them in turn. */
   alternate: Fiber | null;
-  tag: number; type: unknown; memoizedProps: Record<string, unknown> | null; memoizedState?: unknown; stateNode: { node?: unknown } | null;
+  type: unknown; memoizedProps: Record<string, unknown> | null; memoizedState?: unknown;
 }
 
 /** Where a component stands in the tree. */
@@ -38,6 +38,7 @@ export type Wanted = (fiber: Fiber) => boolean;
 
 /** The sidebar may be put together after our list, and anew when its width changes. */
 export const LOOKS_MS = [250, 1000, 3000];
+
 /** How much of the tree is looked through: more than Paseo's sidebar has around the list, and far less than the app. */
 const ENOUGH = 3000;
 

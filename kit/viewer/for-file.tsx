@@ -4,15 +4,14 @@ import { useMemo, useRef, useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { Icon } from "../../host/ui";
 import { useAndroidBack } from "../back";
-import { SwipeGuard } from "../inside/swipe-guard";
+import { placedTab, SwipeGuard } from "../front";
 import { fileNameOf } from "../../core/shared/file-types";
 import { Question } from "../design/dialog";
 import { Fold, useHead } from "../design/fold";
 import { Show } from "../design/motion";
 import { under } from "../design/menu-state";
-import { Header, legible, line, type } from "../design/look";
+import { Header, line, type } from "../design/look";
 import { deferred, IconButton } from "../design/ui";
-import { viewerVisible } from "../visible";
 import { allViewers, type FileNote, type FileParams, fileParams, type FileTool, type FileViewer, type PanelProps, type ViewerExtras } from "./registry";
 import { t } from "../../core/shared/words";
 
@@ -39,8 +38,6 @@ function androidPanel(Panel: FileViewer["Component"]) {
       setTitle(value ?? "");
       props.tab.setTitle(value);
     } }), [props.tab]);
-    const visible = viewerVisible(props.tab.id);
-    const active = useWorkspaceLayout(props.workspaceId, visible);
     const back = () => {
       const { tabs } = workspace.get();
       if (backRef.current?.()) return;
@@ -54,8 +51,7 @@ function androidPanel(Panel: FileViewer["Component"]) {
         workspace.explorer.show();
       }
     };
-    const claimBack = useAndroidBack(active, () => {
-      if (!visible(workspace.get())) return false;
+    const claimBack = useAndroidBack(true, () => {
       if (menu) return setMenu(null);
       back();
     });
@@ -68,7 +64,7 @@ function androidPanel(Panel: FileViewer["Component"]) {
       </Header></Show>}><Panel {...props} tab={tab} backRef={backRef} toolsRef={toolsRef} onNote={note.onNote} leave={back} onBare={setBare} onDown={onDown} moved={moved} /></Fold>
       <FileActions props={props} path={path} tools={toolsRef} menu={menu} setMenu={setMenu} />
       {note.view}
-      <SwipeGuard active={active} />
+      <SwipeGuard active />
     </View>;
   };
 }
@@ -77,8 +73,7 @@ export function registerFileViewers(client: PluginClientContext) {
   // A function each: a loop has one variable for all of its rounds on Android.
   allViewers().forEach(({ id, title, icon, Component }) => {
     const Panel = Platform.OS === "android" ? androidPanel(Component) : Component;
-    client.addWorkspacePanel({ id, title, icon, params: fileParams, identity,
-      Component: props => <Panel {...props} theme={legible(props.theme)} /> });
+    client.addWorkspacePanel({ id, title, icon, params: fileParams, identity, Component: placedTab(Panel) });
   });
 }
 

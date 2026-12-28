@@ -4,7 +4,7 @@ import { ActivityIndicator, type GestureResponderEvent, type NativeScrollEvent, 
   Text, View, type ViewStyle } from "react-native";
 import { Pressable, type PressProps } from "../design/press";
 import { blockColors, corner, hoveredOf, ink, lifted, line, raised, TOUCH, type } from "../design/look";
-import { SwipeGuard } from "../inside/swipe-guard";
+import { SwipeGuard } from "../front";
 import { tip, webStyle } from "../web";
 import { contextMenuProps } from "../design/menu-state";
 import { breadcrumbSegments } from "./model";

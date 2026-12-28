@@ -64,7 +64,7 @@ export function RemoteScreen({ hidden, theme, host, layout, leave, params: { con
   useEffect(() => { if (ready) tell({ type: "settings", leave: !!leave }); }, [ready, leave]);
   useAndroidBack(wanted && !hidden, () => tell({ type: "back" }));
   // However Paseo reaches them: the same Wi-Fi, Tailscale or its relay.
-  const known = usePcs(host.id);
+  const known = usePcs();
   const pcs = known.map(({ id, label, status, pc }) => {
     const own = id === host.id, online = status === "online", on = online && (own || !!pc?.features?.remote);
     return { id, label, own, on, open: own || (online && !!pc?.features),

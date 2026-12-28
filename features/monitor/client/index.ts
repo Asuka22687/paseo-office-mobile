@@ -1,5 +1,5 @@
 import type { ClientFeature } from "../../../core/client/feature";
-import { placed } from "../../../core/client/start";
+import { placed } from "../../../kit/front";
 import { deferred } from "../../../kit/design/ui";
 import { MonitorSettings } from "./settings";
 import { t } from "../../../core/shared/words";

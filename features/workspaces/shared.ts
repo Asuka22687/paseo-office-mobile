@@ -1,16 +1,5 @@
-import { defineRpc, defineSettings } from "../../host/contract";
+import { defineSettings } from "../../host/contract";
 import { z } from "zod";
-
-/** Becomes part of a command line. */
-const id = z.string().regex(/^\w[\w-]*$/);
-/** Archives a workspace and deletes its conversations for good, which are `agents` where the app has looked for them. `left` could not be deleted and are in the archive. */
-export const eraseRpc = defineRpc({ name: "workspaces.erase", input: z.object({ id, agents: z.array(id).optional() }), output: z.object({ left: z.number() }) });
-
-const warning = z.object({ code: z.string().optional(), message: z.string(), params: z.record(z.string(), z.unknown()).optional() });
-/** Takes a project out of Paseo with all that is in it, or tells what would be lost by that. Its id becomes part of a command line. */
-export const removeProjectRpc = defineRpc({
-  name: "workspaces.remove-project", input: z.object({ id: z.string().regex(/^[^"%\r\n-][^"%\r\n]*$/), force: z.boolean() }), output: z.object({ warnings: z.array(warning) }),
-});
 
 const mark = z.object({ at: z.number(), /** Also while something runs in it: the user was asked. */ stop: z.boolean().optional(), /** Its PC. */ host: z.string().optional() });
 export type Mark = z.output<typeof mark>;

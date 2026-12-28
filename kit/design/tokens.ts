@@ -127,8 +127,7 @@ export function blockColors(colors: Base): Paint {
  */
 export function aside(theme: PluginTheme, over: boolean): PluginTheme {
   const { colors } = theme;
-  // SUNSET 0.22.5: Remove `&& "appearance" in theme`. Before that version the sidebar is gray on a phone too, and the theme has no `appearance`.
-  if (isDark(colors.surface0) || over && "appearance" in theme) return theme;
+  if (isDark(colors.surface0) || over) return theme;
   return { ...theme, colors: { ...colors, surface0: colors.surface2, surface2: colors.surface0 } };
 }
 /** The corners of one row of a card. */

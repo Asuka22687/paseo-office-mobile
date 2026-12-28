@@ -4,13 +4,12 @@ import { documentLockRpc, documentShowRpc } from "../../shared/office";
 import { lazyModule } from "../lazy";
 import { hostPath, knownFolder, toClient } from "../paths";
 import { shareReads } from "../reads";
-import { addProject } from "./project";
 import { recent } from "./recent";
 import { listDirectory, openLocal, showDocument } from "./folders";
 import { changes, closeSearch, search } from "./search";
 import { shown } from "./shown";
 
-export function registerFiles(server: Pick<PluginServerContext, "handle">) {
+export function registerFiles(server: Pick<PluginServerContext, "handle" | "addHook">) {
   let warm: ReturnType<typeof setTimeout> | undefined;
   server.handle(files.downloadsRpc, async () => toClient(await knownFolder("Downloads")));
   server.handle(files.listDirectoryRpc, shareReads(async input => {
@@ -25,11 +24,15 @@ export function registerFiles(server: Pick<PluginServerContext, "handle">) {
   }, changes));
   server.handle(files.openLocalRpc, openLocal);
   server.handle(files.searchRpc, shareReads(search, changes));
-  server.handle(files.projectRpc, shareReads(addProject));
   const explorer = lazyModule(() => import("./explorer"), m => m.closeExplorer());
   server.handle(files.shortcutRpc, explorer.read(m => m.shortcut));
   server.handle(files.thumbnailsRpc, explorer.read(m => m.thumbnails));
   const actions = lazyModule(() => import("./actions"), m => m.closeActions());
+  const stop = server.addHook("agent.message.before", async ({ request: { text, agent } }) => {
+    if (!text.includes('@"')) return;
+    const message = await (await actions.get()).lockedIn({ text, cwd: agent.cwd });
+    if (message) return { type: "deny", message };
+  });
   server.handle(files.iniRpc, actions.read(m => m.readIni));
   server.handle(files.propertiesRpc, actions.read(m => m.properties));
   server.handle(files.inspectRpc, actions.read(m => m.inspectItems));
@@ -50,5 +53,5 @@ export function registerFiles(server: Pick<PluginServerContext, "handle">) {
   const office = lazyModule(() => import("../office/files"));
   server.handle(documentLockRpc, office.read(m => async ({ path }) => ({ lock: await m.documentLock(hostPath(path)) })));
   server.handle(documentShowRpc, showDocument);
-  return () => { clearTimeout(warm); office.close(); explorer.close(); actions.close(); closeSearch(); };
+  return () => { stop(); clearTimeout(warm); office.close(); explorer.close(); actions.close(); closeSearch(); };
 }

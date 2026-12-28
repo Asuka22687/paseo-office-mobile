@@ -1,7 +1,7 @@
 import { Fragment, memo } from "react";
 import { blockColors, blockOf } from "../../../kit/design/look";
 import { type Drag, Movable, PROJECTS } from "./drag";
-import { allOf, branches } from "./family";
+import { branches, treeOf } from "./family";
 import { ago, cut, hostsOf, isLone, namesOf, type Pc, type Section, single, type Space } from "./model";
 import { type Acts, Gap, type Look, JobRow, MoreRow, ProjectRow, SectionHead, SpaceRow } from "./rows";
 import { t } from "../../../core/shared/words";
@@ -9,7 +9,7 @@ import { t } from "../../../core/shared/words";
 interface Props {
   look: Look; acts: Acts; section: Section; /** The present, by the minute. */ now: number;
   pcs: ReadonlyMap<string, Pc>; /** Those of several PCs are in the list, and it has to say whose is what. */ mixed: boolean;
-  folded: boolean; /** Those behind Show more are there too. */ opened: boolean; /** The workspaces in it that are opened to what works in them, and with `allOf` to all of that. */ trees: string[]; /** Only what is looked for is in the list. */ filtered: boolean;
+  folded: boolean; /** Those behind Show more are there too. */ opened: boolean; /** The workspaces in it that are opened to what works in them, by `treeOf`. */ trees: string[]; /** Only what is looked for is in the list. */ filtered: boolean;
   /** One can be begun without a project. */ loose: boolean;
   /** The one on the screen and those that are picked, as far as they are in here. */ here: string | null; picked: string[] | null;
   add: Drag["add"]; laid: Drag["laid"]; /** What is held, where that is this block or in it. */ lifted: Drag["lifted"];
@@ -22,7 +22,7 @@ export const Block = memo(function Block({ look, acts, section, now, pcs, mixed,
   const there = projects.filter(({ host }) => stateOf(host) === "on"), chosen = picked && new Set(picked), alone = kind === "none" && loose && !picked && !!host && stateOf(host) === "on", bare = kind !== "empty" && !spaces.length, lone = isLone(section), more = !filtered && cut(section, false).rest.length > 0, plain = kind === "project" && !picked, still = top || !!picked;
   /** One in its place, with what stands under it: that is pulled along. */
   const placeOf = (space: Space, end: boolean) => {
-    const jobs = space.jobs ?? [], unfolded = trees.includes(space.key), all = trees.includes(allOf(space.key)), { shown, rest } = branches(unfolded ? jobs : [], all), more = rest.length > 0 || unfolded && all && shown.length > branches(jobs, false).shown.length;
+    const jobs = space.jobs ?? [], unfolded = trees.includes(treeOf(key, space)), all = trees.includes(treeOf(key, space, true)), { shown, rest } = branches(unfolded ? jobs : [], all), more = rest.length > 0 || unfolded && all && shown.length > branches(jobs, false).shown.length;
     return <Movable key={space.key} {...pulled} list={key} id={space.key}>
       {!lone && <Gap look={look} />}
       <SpaceRow look={look} acts={acts} block={key} space={space} used={ago(space.used, now)} lost={stateOf(space.host) === "lost"} open={here === space.key} picked={chosen && chosen.has(space.key)} unfolded={unfolded} tells={kind === "wants" || lone || kind === "busy" && space.state === "waiting"} first={lone} from={top || kind === "pinned" ? space.project?.name : undefined} host={host ? undefined : nameOf(space.host)} last={end && !shown.length} />

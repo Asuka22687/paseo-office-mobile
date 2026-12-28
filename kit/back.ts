@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BackHandler, Platform } from "react-native";
-import { useInFront } from "./inside/swipe-guard";
+import { useInFront } from "./front";
 
 export { useInFront };
 

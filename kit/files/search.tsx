@@ -7,7 +7,7 @@ import { openSearch, searchLimit, type SearchMatch, searchRpc } from "../../core
 import { ink, ListBar, Pill, TextButton, type } from "../design/look";
 import { withRetry } from "../rpc-retry";
 import { IconButton } from "../design/ui";
-import { useInFront } from "../inside/swipe-guard";
+import { useInFront } from "../front";
 import type { Sort } from "./model";
 import type { NativeColors } from "../design/native";
 import { PillRow, Spinner } from "./parts";
@@ -16,14 +16,12 @@ import { t } from "../../core/shared/words";
 const DEBOUNCE_MS = 150, POLL_MS = 700, PAGE = 200;
 
 /** The search box's answer, asked again while the PC is still looking. */
-export function useFolderSearch({ host, root, query, enabled, showHidden, sort, descending, keep, hidden }: {
+export function useFolderSearch({ host, root, query, enabled, showHidden, sort, descending, keep }: {
   host: string; root: string; query: string; enabled: boolean; showHidden: boolean; sort: Sort; descending: boolean;
   /** Goes on looking when the screen goes away, for a user who will be back. */
   keep?: boolean;
-  /** Nobody sees how far it is. The PC goes on all the same. */
-  hidden?: boolean;
 }) {
-  const search = useRpc(searchRpc), watched = useInFront() && !hidden;
+  const search = useRpc(searchRpc), watched = useInFront();
   const wanted = enabled ? query : "";
   const [asked, setAsked] = useState("");
   const [view, setView] = useState({ only: -1, limit: PAGE, stopped: false });

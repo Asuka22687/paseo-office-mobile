@@ -5,9 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { type FolderEntry, isServerPath, THIS_PC } from "../../../core/shared/folders";
 import { friendlyError, isTransportError } from "../../../kit/rpc-retry";
-import { openingOf } from "../../../kit/visible";
 import { useListing } from "../../../kit/files/listing";
 import { type FolderRow, type Listing, normalizePath, type Sort, sortedEntries, SORTS, VIEWS, withinAny } from "../../../kit/files/model";
+
+/** This run of the app, also for a plugin that is loaded again in it. */
+const run = (globalThis as unknown as Record<symbol, number>)[Symbol.for("paseo-office.run")] ??= Date.now();
+/**
+ * Names one opening of a tab, for the tab to remember which of them it has done. Paseo keeps a tab with its `params`, but counts
+ * its `revision` from each start of the app: 0 is a tab from an earlier run, and 1 has been there before.
+ */
+const openingOf = (revision: number) => run + ":" + revision;
 
 /** A place in the history: a folder, or a search in one. */
 const spotSchema = z.union([z.string(), z.object({ path: z.string(), query: z.string() })]);

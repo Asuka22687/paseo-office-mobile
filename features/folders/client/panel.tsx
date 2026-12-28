@@ -20,9 +20,8 @@ import { TransferBar, UndoLine, useTransfers } from "../../../kit/transfers";
 import { Empty, ErrorView, IconButton, LoadingView } from "../../../kit/design/ui";
 import { canShare } from "../../../kit/inside/share";
 import { useToChat } from "../../../kit/to-chat";
-import { useInFront } from "../../../kit/inside/swipe-guard";
+import { useInFront } from "../../../kit/front";
 import { useStable } from "../../../kit/use-stable";
-import { tabVisible } from "../../../kit/visible";
 import { type FileAction, useFileActions } from "../../../kit/file-actions";
 import { viewerFor } from "../../../kit/viewer/registry";
 import { focusElsewhere, holdsKeys } from "../../../kit/web";
@@ -63,10 +62,10 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
   const { state, now, update, root, view, sort, descending, rows, listing, refreshing, home, desktop, platform, windows,
     query, setQuery, selected, setSelected, openRoot, goBack, goForward, forget } = folder;
   const pins = state.pins ?? [], spots = state.back ?? [], recent = useRecent(host);
-  const visible = tabVisible(tab.id), onScreen = useWorkspaceLayout(workspaceId, visible);
+  const inFront = useInFront();
   const { picks, setPicks, picked, pickedPaths, picking, carrying, setStarted, isSelected, setPicked, pick, release, unpick, batch, dropped, setDropped } = usePicks(folder);
   const { typed, pathMode, searching, waitingQuery, searches, setSearchFocused, finding, setFinding, searchShown, find, typing, suggesting, rememberSearch, stepsToSearch,
-    search, matches, matchRows } = useWords(folder, { host, compact, recent, hidden: !onScreen });
+    search, matches, matchRows } = useWords(folder, { host, compact, recent });
   const openProject = useOpenProject(host), { chat, attach } = useToChat(workspaceId, paths => {
     release(paths);
     if (compact) workspaceLayout.explorer.hide();
@@ -81,17 +80,14 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
   const setDialog = fromList(showDialog), setPicker = fromList(showPicker), setListingPicks = fromList(showPicks);
   // This PC and a server list drives and shares. Nothing can be made or changed there.
   const virtual = root === THIS_PC || isServerPath(root);
-  const claimBack = useAndroidBack(onScreen, () => {
-    // A mounted explorer may be hidden behind another tab or a full-screen viewer.
-    const layoutState = workspaceLayout.get();
-    if (!visible(layoutState)) return false;
+  const claimBack = useAndroidBack(true, () => {
     if (dialog) return setDialog(null);
     if (picker) return setPicker(null);
     if (listingPicks) return setListingPicks(false);
     if (picking) return unpick();
     if (query || compact && finding) { setFinding(false); return setQuery(""); }
     if (spots.length) goBack();
-    else if (layoutState.explorer.visible) workspaceLayout.explorer.hide();
+    else if (workspaceLayout.get().explorer.visible) workspaceLayout.explorer.hide();
     else return false;
   });
 
@@ -296,11 +292,11 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
     await Promise.all(["folder-thumb", "folders"].map(name => queryClient.invalidateQueries({ queryKey: [name, host] }, { throwOnError })));
   };
   // Files change while the user is elsewhere, as by the AI in the chat. What is behind another tab stays as it was drawn.
-  const inSight = useInFront() && onScreen, away = useRef(false);
+  const away = useRef(false);
   useEffect(() => {
-    if (inSight && away.current) for (const name of ["folder-thumb", "folders"]) void queryClient.refetchQueries({ queryKey: [name, host], type: "active", stale: true });
-    away.current = !inSight;
-  }, [inSight]);
+    if (inFront && away.current) for (const name of ["folder-thumb", "folders"]) void queryClient.refetchQueries({ queryKey: [name, host], type: "active", stale: true });
+    away.current = !inFront;
+  }, [inFront]);
   // Only a pull of the finger shows its sign, not every look at the folder. A list that could not be read again says so.
   const [pulled, setPulled] = useState(false);
   const onRefresh = useStable(() => { setPulled(true); void refresh(true).catch(fail).finally(() => setPulled(false)); });

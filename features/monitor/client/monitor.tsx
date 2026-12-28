@@ -7,7 +7,7 @@ import { monitor, limit, display, pcView, type Field, type Stats, type Metric } 
 import { blockColors, blockOf, corner, Dots, ink, line, reachOf, TOUCH, type as sizes } from "../../../kit/design/look";
 import { follow, keepLast, lastOf, usePcs, type KnownPc, type Pc } from "../../../kit/pcs";
 import { useAwake } from "../../../kit/awake";
-import { useInFront } from "../../../kit/inside/swipe-guard";
+import { useInFront } from "../../../kit/front";
 import { t } from "../../../core/shared/words";
 
 type Theme = PluginPopoverProps["theme"];
@@ -85,9 +85,9 @@ function meter(c:Colors, v:Value, normal=false) {
 }
 
 /** All PCs that measure and are not hidden. With three or more, each takes one line of bars. */
-export function HostStatus({theme,host,layout,openPopover}:PluginSidebarItemProps) {
+export function HostStatus({theme,layout,openPopover}:PluginSidebarItemProps) {
   const c=theme.colors;
-  const pcs=usePcs(host.id).filter(({pc})=>pc?.features?.monitor);
+  const pcs=usePcs().filter(({pc})=>pc?.features?.monitor);
   const view=useView(), open=useInFront();
   if (!view || !pcs.length) return null;
   const shown=pcs.filter(({id})=>!view.hidden.includes(id));
@@ -172,7 +172,7 @@ export function Graph({list,seq,color,rate,tall=18}:{list:Value[];seq:number;col
 // The phone sheet keeps the height it measures first. Mount Paseo's own ScrollView before the data
 // arrives, with room for the readings, or the sheet stays as short as the loading text.
 export function Details({host,theme,layout:{compact}}:PluginPopoverProps) {
-  const pcs=usePcs(host.id), view=useView(), c=theme.colors;
+  const pcs=usePcs(), view=useView(), c=theme.colors;
   const shown=pcs.filter(({id})=>!view?.hidden.includes(id)), hidden=pcs.filter(pc=>!shown.includes(pc));
   const block={gap:10,paddingHorizontal:compact?14:10,paddingVertical:4};
   return <ScrollView style={{minWidth:240,backgroundColor:compact?c.surface0:c.surface1,...(!compact && {maxHeight:520})}}

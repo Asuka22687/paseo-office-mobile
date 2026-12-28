@@ -17,7 +17,7 @@ export function SheetContent({ heights, children, ...content }: Content & { heig
   const Own = Modal.Content;
   if (typeof Own !== "function" || Own.prototype?.isReactComponent) return <Own {...content}>{children(false)}</Own>;
   let bare = false;
-  // What Paseo has around this stays: since 0.22.5 that is how a link in a sheet closes it.
+  // What Paseo has around this stays: that is how a link in a sheet closes it.
   const made = (Own as (props: ComponentProps<typeof Own>) => ReactElement<Record<string, unknown>> | null)({ ...content, children: <Later>{() => children(bare)}</Later> });
   looked(t("Bottom sheet"), bare = !!made?.props && "header" in made.props && "visible" in made.props);
   return bare ? cloneElement(made!, { header: undefined, showCloseButton: false, snapPoints: heights }) : made;

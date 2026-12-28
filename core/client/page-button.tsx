@@ -11,7 +11,7 @@ import { Feature, useOn } from "./toggles";
 /** A page's line in the left sidebar: of the PC that is chosen in the list beside it, or of the first that has it. Then it says which. */
 export function PageButton({ feature, ...props }: PluginSidebarItemProps & { feature: ClientFeature }) {
   const { id, page } = feature, { title, icon, Badge, anywhere } = page!, { host, theme } = props;
-  const button = usePageButton(props, id), on = useOn(feature), pcs = usePcs(host.id), shown = useShown();
+  const button = usePageButton(props, id), on = useOn(feature), pcs = usePcs(), shown = useShown();
   const at = pageAt(pcs, host.id, on, id as keyof Features, shown, anywhere), own = at?.id === host.id;
   if (!at) return null;
   // Its own page is told apart from the same one of another PC, which can be open while this button leads elsewhere.

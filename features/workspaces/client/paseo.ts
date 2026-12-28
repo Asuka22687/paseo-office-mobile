@@ -1,21 +1,15 @@
 import type { PluginAgentSnapshot, PluginProjectSnapshot, PluginWorkspaceSnapshot } from "../../../host/contract";
-import { type AgentRef, all as app, SUBAGENT, type WorkspaceRef } from "../../../host/client";
+import { type AgentRef, all as app, SUBAGENT, type Subagent, type WorkspaceRef } from "../../../host/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SidebarViewProps } from "../../../core/client/feature";
-import { later, type Subagent } from "../../../kit/later";
 import { pcOf } from "../../../kit/pcs";
-import { eraseRpc, removeProjectRpc } from "../shared";
 import { type Job, type Pc, type Project, type Space, type SpaceState, variant } from "./model";
 import { routerNear } from "../../../kit/inside/router";
 import { placeOf } from "../../../kit/inside/tree";
 import { t } from "../../../core/shared/words";
 
 // The one file of this list that knows Paseo. All others are given `Board`, `Hands` and `Doors` in our own words, so that a Paseo which
-// changes is met here and nowhere else. What is read may be missing: a Paseo that is older or newer shows less, not nothing.
-
-const NEEDED = ["useHosts", "useWorkspaces", "useAgents", "useProjects", "usePaseo", "useSettings"] as const;
-/** Whether this Paseo has all that the list cannot be without. Where it has not, Paseo's own list stays. */
-export const works = () => NEEDED.every(name => typeof (app as Record<string, unknown>)[name] === "function");
+// changes is met here and nowhere else. What is read may be missing: a newer Paseo shows less, not nothing.
 
 const STATES: readonly string[] = ["needs_input", "failed", "running", "waiting", "attention", "done"] satisfies SpaceState[];
 /** One without a reference cannot be opened. A state that is not known here asks for nothing. */
@@ -33,9 +27,9 @@ interface Told extends Space { named: boolean }
 interface Talk { ref: AgentRef; at: WorkspaceRef; title: string; since: string; by: string | null; state: SpaceState }
 export function talkOf(one: PluginAgentSnapshot): Talk | null {
   if (!one.workspace?.key || !one.ref?.key) return null;
-  const { ref, workspace: at, title, createdAt, parentAgent, status, backgroundWork } = one;
+  const { ref, workspace: at, title, createdAt, parentAgent, status, pendingPermissions, backgroundWork } = one;
   return { ref, at, title: title ?? "", since: createdAt ?? "", by: parentAgent?.key ?? null,
-    state: later(one).pendingPermissions?.length ? "needs_input" : status === "error" ? "failed" : status === "running" || status === "initializing" ? "running" : backgroundWork?.count ? "waiting" : "done" };
+    state: pendingPermissions.length ? "needs_input" : status === "error" ? "failed" : status === "running" || status === "initializing" ? "running" : backgroundWork?.count ? "waiting" : "done" };
 }
 const talkedOf = variant<"title" | "asker" | "state">();
 /**
@@ -116,7 +110,7 @@ function useInside(talks: readonly Talk[], pcs: readonly Pc[]): Inside {
   const [known, setKnown] = useState<Inside>(new Map()), asked = useRef(new Map<string, string>()), online = pcs.filter(({ state }) => state === "on").map(({ id }) => id).join("\n");
   const ask = async ({ ref: { key, hostId, id } }: Talk) => {
     try {
-      const { subagents = [] } = await later(app.getPaseoClient(hostId)).agents.ref(id).providerSubagents?.list() ?? {}, at = insideKey(hostId, id), next = subagents.filter(({ archivedAt }) => !archivedAt);
+      const { subagents } = await app.getPaseoClient(hostId).agents.ref(id).providerSubagents.list(), at = insideKey(hostId, id), next = subagents.filter(({ archivedAt }) => !archivedAt);
       setKnown(known => JSON.stringify(next) === JSON.stringify(known.get(at) ?? []) ? known : new Map(known).set(at, next));
     } catch { asked.current.delete(key); }
   };
@@ -177,9 +171,6 @@ async function talksOf(paseo: ReturnType<typeof app.getPaseoClient>, workspaceId
   }
   return ids;
 }
-/** The plugin of that PC, for a Paseo that has no way of its own yet. */
-// SUNSET 0.22.5: Remove this, its two callers, the two RPCs in shared.ts, and server.ts.
-const pluginOf = (host: string) => pcOf(host)?.rpc ?? (() => { throw Error(t("Update Paseo Office on that PC")); });
 
 /**
  * What can be done with a workspace. The app asks its PC, and not the plugin there: that may be missing or older, and it is told of no workspace
@@ -200,23 +191,17 @@ export function useHands() {
       },
       /** Deletes it with its conversations. */
       async erase(space: Space) {
-        const { host, ref: { id } } = space, there = app.getPaseoClient(host), agents = await talksOf(there, id), talks = agents.map(agent => later(there).agents.ref(agent));
-        let left = 0;
-        if (talks.some(talk => !talk.delete)) ({ left } = await pluginOf(host)(eraseRpc, { id, agents }));
-        else {
-          // First what the PC may refuse: until then nothing is lost.
-          const { archivedAt, error } = await of(space).archive({ force: true });
-          if (!archivedAt) throw Error(error || t("The PC didn't archive it"));
-          // All at once: once asked, the PC goes on with it also when the phone is put away.
-          left = (await Promise.allSettled(talks.map(talk => talk.delete!({ timeoutMs: 60_000 })))).filter(({ status }) => status === "rejected").length;
-        }
+        const there = app.getPaseoClient(space.host), talks = await talksOf(there, space.ref.id);
+        // First what the PC may refuse: until then nothing is lost.
+        const { archivedAt, error } = await of(space).archive({ force: true });
+        if (!archivedAt) throw Error(error || t("The PC didn't archive it"));
+        // All at once: once asked, the PC goes on with it also when the phone is put away.
+        const left = (await Promise.allSettled(talks.map(talk => there.agents.ref(talk).delete({ timeoutMs: 60_000 })))).filter(({ status }) => status === "rejected").length;
         if (left) throw Error(t("Archived, but couldn't delete {0} {0|chat|chats}", left));
       },
       /** Takes a project out of the list of its PC, or answers what that would lose. */
       async removeProject({ host, ref: { id } }: Project, force: boolean) {
-        const { projects } = later(app.getPaseoClient(host));
-        if (!projects.remove) return [...new Set((await pluginOf(host)(removeProjectRpc, { id, force })).warnings.map(warningOf))];
-        const answer = await projects.remove(id, { force }), lost = answer.status === "blocked" ? answer.blocked.flatMap(({ warnings }) => warnings.map(warningOf)) : [];
+        const answer = await app.getPaseoClient(host).projects.remove(id, { force }), lost = answer.status === "blocked" ? answer.blocked.flatMap(({ warnings }) => warnings.map(warningOf)) : [];
         if (answer.status === "blocked" && !lost.length) throw Error(t("Paseo couldn't remove the project."));
         return [...new Set(lost)];
       },

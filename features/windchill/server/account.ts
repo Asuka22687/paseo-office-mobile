@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { officeCacheDir } from "../../../core/server/cache";
 import { writeAtomicSync } from "../../../core/server/settings";
 
-
 /** Beside the plugin and not in it, so an update keeps it. wc_core.py of the workers reads it too. */
 const file = () => join(officeCacheDir("settings"), "windchill.env");
 const read = (path: string) => readFileSync(path, "utf8").replace(/^\uFEFF/, "");

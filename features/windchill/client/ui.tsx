@@ -51,7 +51,7 @@ export function Trail({ theme, compact, trail, go }: { theme: PluginTheme; compa
 export function Problem({ theme, compact, host, error, busy, slim, onRetry }: {
   theme: PluginTheme; compact: boolean; host: string; error: unknown; busy?: boolean; slim?: boolean; onRetry?(): void;
 }) {
-  const message = problemText(error), pc = usePcs(host).find(({ id }) => id === host)?.pc, button = { theme, compact };
+  const message = problemText(error), pc = usePcs().find(({ id }) => id === host)?.pc, button = { theme, compact };
   const settings = pc && refused(message) && <IconButton {...button} showLabel={!slim} icon="Settings" label={t("Open settings")} tone="accent" onPress={() => pc.openSettings("features")} />, wheel = busy && <ActivityIndicator color={ink(theme.colors)} />;
   return <View accessibilityLiveRegion="polite" style={slim ? { paddingBottom: 6 } : { flexGrow: 1 }}>
     {slim ? <Group compact={compact}><ListRow {...button} disabled tone="danger" lines={0} title={message} icon={<Icon name="CircleAlert" size={compact ? 20 : 16} color={theme.colors.statusDanger} />}

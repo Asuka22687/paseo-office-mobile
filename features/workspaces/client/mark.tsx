@@ -5,7 +5,7 @@ import type { NativeColors } from "../../../kit/design/native";
 import { corner, MARKS } from "../../../kit/design/look";
 import type { SpaceState } from "./model";
 
-// What a workspace is doing, before its name, as Paseo's own list has it: the same marks, sizes, colors and turn (0.22.4). Gray has nothing to
+// What a workspace is doing, before its name, as Paseo's own list has it: the same marks, sizes, colors and turn. Gray has nothing to
 // do, green is to be read, red has failed. Blue in a ring that turns is at work, a broken ring waits, and amber asks for an answer.
 const DOT = 6, RING = 12, BOX = 14, STROKE = 1.5, TURN_MS = 900, STEPS = 27;
 const center = { alignItems: "center", justifyContent: "center" } as const, ring = { position: "absolute", width: RING, height: RING, borderRadius: corner.pill, borderWidth: STROKE } as const;

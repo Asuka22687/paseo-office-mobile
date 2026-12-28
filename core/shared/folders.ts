@@ -96,9 +96,6 @@ const named = target.extend({ name: text.min(1).max(255) });
 export const renameRpc = defineRpc({ name: "folders.rename", input: named, output: text });
 export const createRpc = defineRpc({ name: "folders.create", input: named, output: text });
 
-/** Registers a folder as a Paseo project and returns that project. */
-export const projectRpc = defineRpc({ name: "folders.project", input: target, output: z.object({ id: text, name: text }) });
-
 /** The id of this plugin's source in the composer's attachment menu. */
 export const ATTACHMENTS = "pc-files";
 const attachment = z.object({ id: text, identifier: text, title: text, subtitle: text, url: text, text, resourceType: text });

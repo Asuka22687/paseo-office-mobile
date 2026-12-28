@@ -25,5 +25,7 @@ export {
   DIFF, // The name of its tab with what has changed, line by line.
   SUBAGENT, // The name of its tab with what an AI runs inside of a conversation.
 };
+/** What the program of an AI runs inside of a conversation by itself, as Paseo tells of it. */
+export type Subagent = Awaited<ReturnType<ReturnType<ReturnType<typeof import("@getpaseo/plugin/client").getPaseoClient>["agents"]["ref"]>["providerSubagents"]["list"]>>["subagents"][number];
 /** To see what a Paseo has not. */
 export * as all from "@getpaseo/plugin/client";

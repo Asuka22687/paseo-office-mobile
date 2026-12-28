@@ -1,13 +1,13 @@
 import { ATTACHMENTS, attachSearchRpc, folderPanelParams } from "../../../core/shared/folders";
 import type { ClientFeature } from "../../../core/client/feature";
-import { placed } from "../../../core/client/start";
+import { placedTab } from "../../../kit/front";
 import { typedText } from "../../../kit/files/model";
 import { FOLDER_PANEL, showFolders } from "../../../kit/files/show";
 import { deferred } from "../../../kit/design/ui";
 import { t } from "../../../core/shared/words";
 
 const FOLDER_KEYS = [["folders.find", t("Folders: Search"), "Mod+F"], ["folders.rename", t("Folders: Rename"), "F2"], ["folders.delete", t("Folders: Move to Recycle Bin"), "Delete"], ["folders.refresh", t("Folders: Refresh"), "F5"], ["folders.path", t("Folders: Copy path"), "Mod+Shift+C"]];
-const FoldersPanel = placed(deferred(async () => (await import("./panel")).FoldersPanel));
+const FoldersPanel = placedTab(deferred(async () => (await import("./panel")).FoldersPanel));
 export const folders: ClientFeature = { id: "folders", tab: FOLDER_PANEL, register(client) {
   client.addWorkspacePanel({
     id: FOLDER_PANEL, title: t("Folder"), icon: "FolderTree",

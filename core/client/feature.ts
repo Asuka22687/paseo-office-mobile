@@ -33,7 +33,7 @@ export interface ClientFeature {
   /** The panel that each workspace starts with beside the chat. The first feature that has one is in front. */
   tab?: string;
   /** Stands in the left sidebar in place of Paseo's list of workspaces. Each device gets it once by itself, and then has what the user chose. */
-  sidebarView?: { title: string; description: string; Component: ComponentType<SidebarViewProps>; /** Whether this Paseo has what it needs. Where not, Paseo's own list stays. */ works?(): boolean };
+  sidebarView?: { title: string; description: string; Component: ComponentType<SidebarViewProps> };
   /** What opens files of these kinds. */
   viewers?: FileViewer[];
   /** What it can do with files, wherever they are shown. */

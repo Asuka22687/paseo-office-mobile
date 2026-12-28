@@ -10,7 +10,7 @@ import { TextDecoder } from "node:util";
 import type { archiveRpc, attachRpc, attachSearchRpc, createRpc, extractRpc, iniRpc, inspectRpc, jobRpc, jobStopRpc, jobUndoRpc,
   pieceRpc, propertiesRpc, recycleRpc, renameRpc, transferRpc } from "../../shared/folders";
 import { compareNames } from "../../shared/folders";
-import { ARCHIVE_EXTENSIONS, EXCEL_EXTENSIONS, extensionOf, OLD_OFFICE_EXTENSIONS, PDF_EXTENSIONS, SLIDE_EXTENSIONS, WORD_EXTENSIONS } from "../../shared/file-types";
+import { ARCHIVE_EXTENSIONS, DOCUMENT_EXTENSIONS, EXCEL_EXTENSIONS, extensionOf, OLD_OFFICE_EXTENSIONS, PDF_EXTENSIONS } from "../../shared/file-types";
 import { listDirectory, mapLimited } from "./folders";
 import { changed, folderSize } from "./search";
 import { assertPlainOfficeFile, assertPlainPdf, documentLock } from "../office/files";
@@ -311,15 +311,26 @@ export const jobUndo: Handler<typeof jobUndoRpc> = async ({id}) => {
   });
 };
 
-// The agent runs on this PC and opens the path itself. Encrypted documents are left out.
+// Attachments also have to be well formed. A mention in a prompt needs a confirmed lock.
+function protection(file: string) {
+  const ext = extensionOf(file);
+  if (PDF_EXTENSIONS.includes(ext)) return "pdf";
+  // A web page may be named .xls. Templates, add-ins and Visio drawings use Office locks too.
+  if (OLD_OFFICE_EXTENSIONS.includes(ext) || /^(?:xl[ta]|vs[dst]|xps)[mx]?$/.test(ext)) return "container";
+  if (EXCEL_EXTENSIONS.includes(ext) || DOCUMENT_EXTENSIONS.includes(ext)) return "office";
+  if (/^p[a-z]{3,5}$/.test(ext)) return "wrapped";
+}
+async function locked(file: string, kind: ReturnType<typeof protection>) {
+  return kind === "wrapped" ? encrypted(file) : !!kind && !!await documentLock(file);
+}
+
 async function attachable(path:string) {
-  const file = hostPath(path), ext = extensionOf(file), info = await stat(file);
+  const file = hostPath(path), info = await stat(file);
   if (info.isFile()) {
-    if (PDF_EXTENSIONS.includes(ext)) await assertPlainPdf(file);
-    // A web page may be named .xls. That is no reason to leave it out. Templates, add-ins and Visio drawings are locked the same way.
-    else if (OLD_OFFICE_EXTENSIONS.includes(ext) || /^(?:xl[ta]|vs[dst]|xps)[mx]?$/.test(ext)) { if (await documentLock(file)) throw Error("encrypted"); }
-    else if ([...EXCEL_EXTENSIONS,...SLIDE_EXTENSIONS,...WORD_EXTENSIONS].includes(ext)) await assertPlainOfficeFile(file,[ext],"Office");
-    else if (/^p[a-z]{3,5}$/.test(ext) && await encrypted(file)) throw Error("encrypted");
+    const kind = protection(file);
+    if (kind === "pdf") await assertPlainPdf(file);
+    else if (kind === "office") await assertPlainOfficeFile(file,[extensionOf(file)],"Office");
+    else if (await locked(file, kind)) throw Error("encrypted");
   }
   const name = basename(file) || file, size = info.isFile() ? Math.max(1,Math.round(info.size/KiB)).toLocaleString()+" KB" : t("Folder");
   return { id:file.toLowerCase(), identifier:size, title:name, subtitle:dirname(file), url:pathToFileURL(file).href, resourceType:"file",
@@ -332,6 +343,35 @@ async function encrypted(path:string) {
     const { buffer } = await file.read(Buffer.alloc(6),0,6,0);
     return buffer.toString("latin1")===".pfile" || buffer.readUInt32BE(0)===0xd0cf11e0;
   } finally { await file.close(); }
+}
+
+// Paseo rich-text/internal/grammar.ts, FILE_MENTION. Never let a prompt connect to another file server.
+const shareHost = (path: string) => /^[\\/]{2}([^\\/]+)/.exec(path)?.[1].toLowerCase();
+export async function lockedIn({ text, cwd }: { text: string; cwd: string }) {
+  const mentions = text.matchAll(/(?<![\w+])@"((?:\\.|[^"\\\r\n])+)"/g), host = shareHost(cwd);
+  const seen = new Set<string>();
+  let names = "";
+  const until = Date.now() + 3000;
+  // Share one iterator. A stalled drive occupies one reader, not the whole queue.
+  async function read() {
+    for (const [, raw] of mentions) {
+      if (Date.now() >= until || names.length > 300) return;
+      const path = raw.replace(/\\(.)/g, "$1");
+      if (/^[\\/]{2}[?.][\\/]/.test(path)) continue;
+      const file = resolve(cwd, path), remote = shareHost(file), kind = protection(file);
+      if (!kind || remote && remote !== host || seen.has(file)) continue;
+      seen.add(file);
+      try {
+        if (!(await lstat(file)).isFile() || Date.now() >= until) continue;
+        if (await locked(file, kind)) names += (names ? ", " : "") + basename(file);
+      } catch { /* Only a known lock refuses the message. */ }
+    }
+  }
+  await within(Promise.all(Array.from({ length: 4 }, read)), Math.max(0, until - Date.now()));
+  if (!names) return;
+  // Paseo discards the whole decision above 400 characters. Keep complete filenames.
+  if (names.length > 300) names = names.slice(0, names.lastIndexOf(", ", 300)) + "…";
+  return t("Encrypted or password-protected files aren't sent to AI: {0}. Remove them and send again.", names);
 }
 
 export const attach: Handler<typeof attachRpc> = async ({paths}) => {

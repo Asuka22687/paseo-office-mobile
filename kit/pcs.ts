@@ -1,12 +1,12 @@
 import { useHosts, type PluginClientContext, type PluginHostSummary } from "../host/client";
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { pcState, type PcState } from "../core/shared/pc";
 import { language } from "../core/shared/words";
 import type { Features } from "../core/shared/features";
 import { useThere } from "./gone-pcs";
 
 /** What the plugin of one PC lends to the plugins of the others. */
-export type Pc = Pick<PluginClientContext, "subscribe" | "openScreen" | "openSettings"> & Partial<Pick<PluginClientContext, "rpc" | "workspaceLayout">> & Partial<PcState>;
+export type Pc = Pick<PluginClientContext, "subscribe" | "openScreen" | "openSettings"> & Partial<Pick<PluginClientContext, "workspaceLayout">> & Partial<PcState>;
 export type KnownPc = Pick<PluginHostSummary, "label" | "status"> & {
   id: string;
   /** Missing while it is not connected, and where the plugin is missing or older than this. */
@@ -24,9 +24,9 @@ export const farScreen = () => far;
 
 // The app runs the plugin once for each PC, each only in reach of its own PC. globalThis is all that they share, and their
 // versions may differ: a change to this shape needs a new number.
-type Shared = { pcs: ReadonlyMap<string, Pc>; listeners: Set<() => void>; last: Map<string, unknown> };
+type Shared = { latest?: number; pcs: ReadonlyMap<string, Pc & { order?: number }>; listeners: Set<() => void>; last: Map<string, unknown> };
 const KEY = Symbol.for("paseo-office.pcs.1"), all = globalThis as unknown as Record<symbol, Shared | undefined>;
-const shared = all[KEY] ??= { pcs: new Map(), listeners: new Set(), last: new Map() };
+const shared: Shared = all[KEY] ??= { pcs: new Map(), listeners: new Set(), last: new Map() };
 
 function change(edit: (pcs: Map<string, Pc>) => void) {
   const pcs = new Map(shared.pcs);
@@ -63,39 +63,29 @@ export function follow(subscribe: (closed: () => void) => ReturnType<Pc["subscri
   return () => { over = true; clearTimeout(timer); stop(); };
 }
 
-/** Tells the plugin which PC it belongs to, where a page of it knows that first. */
-let introduce = (_id: string) => {};
-
 /** Lets the plugins of the other PCs read this one's monitor and open its pages. */
-export function lendPc({ paseo, subscribe, rpc, openScreen, openSettings, workspaceLayout }: PluginClientContext) {
-  let id: string | undefined, state: PcState | undefined, mine: Pc | undefined, timer: ReturnType<typeof setTimeout> | undefined, stopped = false;
-  function publish() {
-    if (!id || stopped) return;
-    const known = id, next = mine = { subscribe, rpc, openScreen, openSettings, workspaceLayout, ...state };
-    change(pcs => pcs.set(known, next));
-  }
-  async function identify(wait: number) {
-    try { introduce((await paseo.hosts.list()).self.serverId); }
-    catch { if (!stopped && !id) timer = setTimeout(() => void identify(Math.min(wait * 2, 60_000)), wait); }
-  }
-  introduce = own => { if (!id) { id = own; clearTimeout(timer); publish(); } };
-  void identify(2000);
-  const unfollow = follow(onClosed => subscribe(pcState, { language: language() }, next => { state = next; publish(); }, { onClosed }));
+export function lendPc({ subscribe, openScreen, openSettings, workspaceLayout }: PluginClientContext) {
+  // Both copies may receive changes during an update, even the older copy's first answer.
+  const order = shared.latest = (shared.latest ?? 0) + 1;
+  let mine: Pc | undefined;
+  const unfollow = follow(onClosed => subscribe(pcState, { language: language() }, state => {
+    if ((shared.pcs.get(state.host)?.order ?? 0) > order) return;
+    const next = { subscribe, openScreen, openSettings, workspaceLayout, ...state, order };
+    mine = next;
+    change(pcs => pcs.set(state.host, next));
+  }, { onClosed }));
   return () => {
-    stopped = true;
-    clearTimeout(timer);
     unfollow();
     // After an update the new version may be here before the old one has left.
-    if (id && shared.pcs.get(id) === mine) change(pcs => pcs.delete(id!));
+    if (mine?.host && shared.pcs.get(mine.host) === mine) change(pcs => pcs.delete(mine!.host!));
   };
 }
 
 /** What the plugin of a PC lends right now, for something that is done there once. */
 export const pcOf = (id: string) => shared.pcs.get(id);
 
-/** Every PC of this device in Paseo's own order, however it is connected, but for those the user took out. `own` is the PC of the page that asks. */
-export function usePcs(own: string): KnownPc[] {
-  useEffect(() => introduce(own), [own]);
+/** Every PC of this device in Paseo's own order, however it is connected, but for those the user took out. */
+export function usePcs(): KnownPc[] {
   const pcs = useSyncExternalStore(listen, () => shared.pcs, () => shared.pcs);
   return useThere(useHosts(), ({ serverId }) => serverId).map(({ serverId, label, status }) => ({ id: serverId, label, status, pc: status === "online" ? pcs.get(serverId) : undefined }));
 }
