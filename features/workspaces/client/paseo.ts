@@ -1,11 +1,11 @@
 import type { PluginAgentSnapshot, PluginProjectSnapshot, PluginWorkspaceSnapshot } from "../../../host/contract";
-import { all as app } from "../../../host/client";
+import { type AgentRef, all as app, SUBAGENT, type WorkspaceRef } from "../../../host/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SidebarViewProps } from "../../../core/client/feature";
-import { later } from "../../../kit/later";
+import { later, type Subagent } from "../../../kit/later";
 import { pcOf } from "../../../kit/pcs";
 import { eraseRpc, removeProjectRpc } from "../shared";
-import { type Pc, type Project, type Space, type SpaceState, variant } from "./model";
+import { type Job, type Pc, type Project, type Space, type SpaceState, variant } from "./model";
 import { routerNear } from "../../../kit/inside/router";
 import { placeOf } from "../../../kit/inside/tree";
 import { t } from "../../../core/shared/words";
@@ -29,17 +29,35 @@ export function spaceOf({ ref, hostId, project, projectDisplayName, name, title,
 }
 /** `named` is false where it has only the name of its folder. */
 interface Told extends Space { named: boolean }
-/** A conversation in the workspace `at`. `job`: another one had it begun and hears of it. `asks`: it waits for an answer. */
-interface Talk { at: string; title: string; since: string; job: boolean; asks: boolean }
-export const talkOf = (one: PluginAgentSnapshot): Talk | null => one.workspace?.key ? { at: one.workspace.key, title: one.title ?? "", since: one.createdAt ?? "", job: !!one.parentAgent, asks: !!later(one).pendingPermissions?.length } : null;
+/** A conversation in the workspace `at`. `by` is the one that had it begun, and hears of it. */
+interface Talk { ref: AgentRef; at: WorkspaceRef; title: string; since: string; by: string | null; state: SpaceState }
+export function talkOf(one: PluginAgentSnapshot): Talk | null {
+  if (!one.workspace?.key || !one.ref?.key) return null;
+  const { ref, workspace: at, title, createdAt, parentAgent, status, backgroundWork } = one;
+  return { ref, at, title: title ?? "", since: createdAt ?? "", by: parentAgent?.key ?? null,
+    state: later(one).pendingPermissions?.length ? "needs_input" : status === "error" ? "failed" : status === "running" || status === "initializing" ? "running" : backgroundWork?.count ? "waiting" : "done" };
+}
 const talkedOf = variant<"title" | "asker" | "state">();
 /**
  * What only the conversations in a workspace tell. One that an AI had made has its name there, and was handed to the user where nobody else hears of what
  * is said in it. And of one that works for another in the same workspace Paseo tells that it runs, but not that it asks.
  */
 export function withTalks(space: Told, talks: readonly Talk[]): Space {
-  const title = space.asker && !space.named ? [...talks].sort((a, b) => a.since < b.since ? -1 : 1).find(({ title }) => title)?.title : undefined, own = { title: title ?? space.title, asker: talks.some(({ job }) => !job) ? null : space.asker, state: talks.some(({ asks }) => asks) ? "needs_input" as const : space.state };
+  const title = space.asker && !space.named ? [...talks].sort((a, b) => a.since < b.since ? -1 : 1).find(({ title }) => title)?.title : undefined, own = { title: title ?? space.title, asker: talks.some(({ by }) => !by) ? null : space.asker, state: talks.some(({ state }) => state === "needs_input") ? "needs_input" as const : space.state };
   return own.title === space.title && own.asker === space.asker && own.state === space.state ? space : talkedOf(space, own);
+}
+/** What an AI runs inside of the conversations, by their PC and id. */
+type Inside = ReadonlyMap<string, readonly Subagent[]>;
+export const insideKey = (host: string, id: string) => host + " " + id;
+const NAMELESS = t("Subagent");
+/** What works for a conversation in the workspace of that: others that it had begun there, and what its AI runs by itself. */
+export function jobsOf(talks: readonly Talk[], inside: Inside): Job[] {
+  const known = new Map(talks.map(talk => [talk.ref.key, talk]));
+  return talks.flatMap(({ ref, at, title, since, by, state }): Job[] => [
+    ...by && known.get(by)?.at.key === at.key ? [{ key: ref.key, host: ref.hostId, title: title || NAMELESS, state, used: Date.parse(since) || 0, at, agent: ref }] : [],
+    ...(inside.get(insideKey(ref.hostId, ref.id)) ?? []).map(({ id, title, description, status, createdAt }): Job => ({ key: ref.key + "/" + id, host: ref.hostId, title: description || title || NAMELESS,
+      state: status === "running" ? "running" : status === "failed" ? "failed" : "done", used: Date.parse(createdAt) || 0, at, agent: ref, inside: id })),
+  ]);
 }
 export const projectOf = ({ ref, hostId, displayName }: PluginProjectSnapshot): Project | null => ref?.key ? { key: ref.key, ref, host: hostId ?? ref.hostId, name: displayName ?? "" } : null;
 
@@ -88,8 +106,37 @@ function usePcs(): Pc[] {
   return hosts.map(({ serverId: id, label, status }) => ({ id, name: label || id, state: status === "online" ? "on" : now - (since.current.get(id) ?? now) >= TRYING_MS ? "lost" : "trying" }));
 }
 
+/** So many conversations of a PC are asked for what their AI runs inside of them: those at work, then the last begun. And how often, while one is at work. */
+const ASKED = 30, ASK_MS = 4000;
+/**
+ * What the AIs run by themselves. Paseo tells of it only when it is asked, which wakes no conversation. It could be listened to as well, but then
+ * all that any of them writes would come here once more, over the phone's connection too.
+ */
+function useInside(talks: readonly Talk[], pcs: readonly Pc[]): Inside {
+  const [known, setKnown] = useState<Inside>(new Map()), asked = useRef(new Map<string, string>()), online = pcs.filter(({ state }) => state === "on").map(({ id }) => id).join("\n");
+  const ask = async ({ ref: { key, hostId, id } }: Talk) => {
+    try {
+      const { subagents = [] } = await later(app.getPaseoClient(hostId)).agents.ref(id).providerSubagents?.list() ?? {}, at = insideKey(hostId, id), next = subagents.filter(({ archivedAt }) => !archivedAt);
+      setKnown(known => JSON.stringify(next) === JSON.stringify(known.get(at) ?? []) ? known : new Map(known).set(at, next));
+    } catch { asked.current.delete(key); }
+  };
+  const wanted = useMemo(() => online.split("\n").flatMap(host => talks.filter(({ ref }) => ref.hostId === host).sort((a, b) => Number(b.state !== "done") - Number(a.state !== "done") || (a.since < b.since ? 1 : -1)).slice(0, ASKED)), [talks, online]);
+  // A PC that comes back is asked again: nobody knows what was done there meanwhile.
+  useEffect(() => () => asked.current.clear(), [online]);
+  useEffect(() => {
+    for (const talk of wanted) if (asked.current.get(talk.ref.key) !== talk.state) { asked.current.set(talk.ref.key, talk.state); void ask(talk); }
+  }, [wanted]);
+  const busy = wanted.filter(({ ref, state }) => state !== "done" && state !== "failed" || known.get(insideKey(ref.hostId, ref.id))?.some(({ status }) => status === "running"));
+  useEffect(() => {
+    if (!busy.length) return;
+    const timer = setInterval(() => busy.forEach(talk => void ask(talk)), ASK_MS);
+    return () => clearInterval(timer);
+  }, [busy.map(({ ref }) => ref.key).join()]);
+  return known;
+}
+
 /** All there is to show, of all PCs. */
-export interface Board { pcs: Pc[]; spaces: Space[]; projects: Project[] }
+export interface Board { pcs: Pc[]; spaces: Space[]; projects: Project[]; /** What works in the workspaces and has none of its own. */ jobs: Job[] }
 /**
  * Paseo tells of its workspaces one at a time, and of a list only which there are. Grouped by everything that is shown of them they come
  * with it, and this draws again only when something of that has changed.
@@ -98,12 +145,13 @@ export function useBoard(): Board {
   const told = app.useWorkspaces({ where: ({ background }) => !background, groupBy: one => written(spaceOf, one) }), known = useOpened<Told>(told), talks = useOpened<Talk>(app.useAgents({ where: ({ background }) => !background, groupBy: one => written(talkOf, one) }));
   const spaces = useMemo(() => {
     const at = new Map<string, Talk[]>();
-    for (const talk of talks) at.get(talk.at)?.push(talk) ?? at.set(talk.at, [talk]);
+    for (const talk of talks) at.get(talk.at.key)?.push(talk) ?? at.set(talk.at.key, [talk]);
     return known.map(space => withTalks(space, at.get(space.key) ?? []));
   }, [known, talks]);
   // None of them can be read: that is no empty list. Paseo then says so in our place, with the way to its own.
   if (told.length && !spaces.length) throw Error(t("Couldn't load workspaces from this Paseo"));
-  return { pcs: usePcs(), spaces, projects: useOpened(app.useProjects({ groupBy: one => written(projectOf, one) })) };
+  const pcs = usePcs(), inside = useInside(talks, pcs), jobs = useOpened<Job>(useMemo(() => jobsOf(talks, inside).map(job => ({ key: JSON.stringify(job) })), [talks, inside]));
+  return { pcs, spaces, jobs, projects: useOpened(app.useProjects({ groupBy: one => written(projectOf, one) })) };
 }
 
 export interface Warning { code?: string; message: string; params?: Record<string, unknown> }
@@ -189,6 +237,12 @@ export const doorsOf = ({ active, navigation, dismiss, leave }: SidebarViewProps
   /** The workspace on the screen. */
   here: active?.workspace?.key ?? null,
   open: ({ ref }: Space) => navigation.openWorkspace(ref),
+  /** One that works in a workspace, in a tab there. What an AI runs by itself has a tab that only the plugin of that PC can open. */
+  openJob({ at, agent, inside, host }: Job) {
+    if (!inside) return navigation.openAgent(agent);
+    navigation.openWorkspace(at);
+    pcOf(host)?.workspaceLayout?.(at.id).open({ panelId: SUBAGENT, params: { parentAgentId: agent.id, subagentId: inside } });
+  },
   /** Begins a new workspace in a project. */
   begin: ({ ref }: Project) => navigation.openProject(ref),
   /** Begins one without a project on a PC. Plugins are given no way to that page, so this does what the button of Paseo's own list does. */

@@ -4,19 +4,19 @@ import { Text, View, type GestureResponderEvent } from "react-native";
 import { Pressable } from "../../../kit/design/press";
 import { contextMenuProps } from "../../../kit/design/menu-state";
 import type { NativeColors } from "../../../kit/design/native";
-import { BlockRow, blockColors, blockOf, corner, Count, hoveredOf, ink, line, MARKS, mix, reachOf, TextButton, TOUCH, type, words } from "../../../kit/design/look";
+import { BlockRow, blockColors, blockOf, corner, Count, hoveredOf, ink, line, MARKS, mix, reachOf, TOUCH, type, words } from "../../../kit/design/look";
 import { tip } from "../../../kit/web";
 import { Mark } from "./mark";
 import type { Leaving } from "./remove-project";
-import { type Doing, doingOf, family, STATES, type Project, type Section, type Space, type SpaceState } from "./model";
+import { type Doing, doingOf, type Job, type Line, STATES, type Project, type Section, type Space, type SpaceState } from "./model";
 import { t } from "../../../core/shared/words";
 
 export interface Look { colors: NativeColors; compact: boolean; /** Without a pointer nothing can be shown only under it. */ touch: boolean }
 /** What pressing something does. It is one object for as long as the list is there, so that a row is drawn again only for what it shows itself. */
 export interface Acts {
-  open(space: Space): void; pick(space: Space): void; menu(space: Space, event: GestureResponderEvent): void;
+  open(space: Space): void; openJob(job: Job): void; pick(space: Space): void; menu(space: Space, event: GestureResponderEvent): void;
   /** Held in this block of the list. */ hold(block: string, space: Space): void;
-  /** Shows what stands under one, or closes it. */ unfold(space: Space): void; /** Archives what is over of that. */ clear(space: Space): void;
+  /** Shows what stands under one, or closes it. */ unfold(space: Space): void;
   fold(block: string): void; /** Held, a block can be pulled, or in it a project nothing was begun in. Let go where it was, a project brings its menu. */ lift(block: string, event: GestureResponderEvent, project?: Project): void; /** All of a block, or in it of what stands under one. */ more(block: string, under?: Space): void;
   /** What can be done with a project. */ project(project: Leaving, event: GestureResponderEvent): void;
   begin(projects: Project[], event: GestureResponderEvent): void; /** Without a project, on this PC. */ beginLoose(host: string): void;
@@ -87,18 +87,18 @@ export function SectionHead({ look, section, folded, last, where, lost, onFold, 
 }
 
 /** One workspace. `picked` is null while none are picked. What happens to another one does not draw it again. */
-export const SpaceRow = memo(function SpaceRow({ look, acts, block, space, used, tells, from, host, lost, open, picked, first, last, unfolded, twig }: {
+export const SpaceRow = memo(function SpaceRow({ look, acts, block, space, used, tells, from, host, lost, open, picked, first, last, unfolded }: {
   look: Look; acts: Acts; block: string; space: Space; /** How long ago. */ used: string; /** What goes on in it is said in words, too. */ tells: boolean; /** The name of its project, away from it. */ from?: string;
   /** The name of its PC, where the head of its block does not say it. */
   host?: string; lost: boolean; open: boolean; picked: boolean | null; /** Without a head over it. */ first: boolean; last: boolean;
-  /** What stands under it is there to be seen. */ unfolded?: boolean; /** It stands under another itself, and is the last there or not. */ twig?: "on" | "end";
+  /** What stands under it is there to be seen. */ unfolded?: boolean;
 }) {
   const { colors, compact, touch } = look, size = type(colors.theme, compact), [over, setOver] = useState(false), [held, setHeld] = useState(false);
-  const { kids, by } = space, says = space.state === "done" ? "" : STATES[space.state], where = [by && !twig ? by : from, host, space.worktree && space.branch].filter(Boolean).join(" · "), doing = kids && !unfolded ? doingOf(kids) : [];
+  const { jobs, by } = space, says = space.state === "done" ? "" : STATES[space.state], where = [by, by ? "" : from, host, space.worktree && space.branch].filter(Boolean).join(" · ");
   // A phone has the same in the bar of what is picked, and all its width for the name.
   const menu = picked === null && !compact, bare = menu && (over || held || touch), turning = space.state === "running" || space.state === "waiting", wants = !!says && !turning;
   return <View {...menuProps(event => { if (picked === null) acts.menu(space, event); })} style={{ justifyContent: "center", opacity: space.leaving ? 0.45 : 1 }}>
-    <BlockRow card {...{ colors, compact, first, last }} on={picked ?? open} style={!!twig && twigged(compact)} onHoverIn={() => setOver(true)} onHoverOut={() => setOver(false)} accessibilityRole={picked === null ? "button" : "checkbox"} accessibilityLabel={[space.title, says, lost && t("PC offline"), by && t("Subagent of {0}", by), where !== by && where, kids && t("{0} {0|subagent|subagents}", kids.length), ...doing.map(state => STATES[state]), used].filter(Boolean).join(", ")}
+    <BlockRow card {...{ colors, compact, first, last }} on={picked ?? open} onHoverIn={() => setOver(true)} onHoverOut={() => setOver(false)} accessibilityRole={picked === null ? "button" : "checkbox"} accessibilityLabel={[space.title, says, lost && t("PC offline"), by && t("Subagent of {0}", by), where !== by && where, jobs && t("{0} {0|subagent|subagents}", jobs.length), used].filter(Boolean).join(", ")}
       aria-selected={picked === null ? open : undefined} aria-checked={picked ?? undefined} onPress={() => picked === null ? acts.open(space) : acts.pick(space)} onLongPress={() => picked === null ? acts.hold(block, space) : acts.pick(space)}>
       <View style={{ width: lead(compact), ...center }}>
         {picked === null ? <Mark state={space.state} colors={colors} /> : <Icon name={picked ? "CircleCheck" : "Circle"} size={compact ? 22 : 16} color={picked ? ink(colors) : colors.foregroundMuted} />}
@@ -107,20 +107,34 @@ export const SpaceRow = memo(function SpaceRow({ look, acts, block, space, used,
         <Text numberOfLines={1} style={{ fontSize: size.text, fontWeight: open || wants ? "600" : "400", color: open && picked === null ? ink(colors) : colors.foreground, opacity: lost ? 0.55 : 1 }}>{space.title}</Text>
         {(!!where || tells && !!says) && <View style={line}>
           {tells && !!says && <Text style={{ fontSize: size.small, fontWeight: "600", color: hueOf(space.state, colors) }}>{says}{!!where && " · "}</Text>}
-          {!!by && !twig && <View style={{ marginRight: 3 }}><Icon name="CornerDownRight" size={size.small} color={colors.foregroundMuted} /></View>}
+          {!!by && <View style={{ marginRight: 3 }}><Icon name="CornerDownRight" size={size.small} color={colors.foregroundMuted} /></View>}
           <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: size.small, color: colors.foregroundMuted }}>{where}</Text>
         </View>}
       </View>
-      <Doings doing={doing} colors={colors} compact={compact} />
-      <Text style={{ marginRight: kids ? compact ? 30 : 22 : 0, fontSize: size.small, color: colors.foregroundMuted, opacity: bare ? 0 : 1 }}>{used}</Text>
+      <Text style={{ marginRight: jobs ? compact ? 30 : 22 : 0, fontSize: size.small, color: colors.foregroundMuted, opacity: bare ? 0 : 1 }}>{used}</Text>
     </BlockRow>
-    {!!twig && <Twig look={look} end={twig === "end"} />}
-    {kids && <View style={{ position: "absolute", right: compact ? 4 : 5 }}>
+    {jobs && <View style={{ position: "absolute", right: compact ? 4 : 5 }}>
       <Extra look={look} icon={unfolded ? "ChevronUp" : "ChevronDown"} size={compact ? 16 : 14} label={unfolded ? t("Collapse") : t("Expand")} name={unfolded ? t("Collapse subagents of {0}", space.title) : t("Expand subagents of {0}", space.title)} open={!!unfolded} color={colors.foregroundMuted} onPress={() => acts.unfold(space)} />
     </View>}
-    {menu && <View style={{ position: "absolute", right: kids ? 31 : 5 }}>
+    {menu && <View style={{ position: "absolute", right: jobs ? 31 : 5 }}>
       <Extra look={look} icon="Ellipsis" label={t("Menu")} name={t("{0} menu", space.title)} color={colors.foreground} seen={bare} onPress={event => acts.menu(space, event)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)} />
     </View>}
+  </View>;
+});
+
+/** One that works in the workspace over it. It is opened, and nothing else is done with it from here. `end`: the last one there. `still`: some are being picked. */
+export const JobRow = memo(function JobRow({ look, acts, job, by, used, end, last, still }: { look: Look; acts: Acts; job: Job; by: string; used: string; end: boolean; last: boolean; still: boolean }) {
+  const { colors, compact } = look, size = type(colors.theme, compact), { title, state } = job, says = state === "done" ? "" : STATES[state], tells = state === "failed" || state === "needs_input";
+  return <View style={{ justifyContent: "center", opacity: still ? 0.45 : 1 }}>
+    <BlockRow card {...{ colors, compact, last }} style={twigged(compact)} accessibilityRole="button" accessibilityLabel={[title, says, t("Subagent of {0}", by), used].filter(Boolean).join(", ")} disabled={still} onPress={() => acts.openJob(job)}>
+      <View style={{ width: lead(compact), ...center }}><Mark state={state} colors={colors} /></View>
+      <View style={{ flex: 1, minWidth: 0, gap: compact ? 2 : 1 }}>
+        <Text numberOfLines={1} style={{ fontSize: size.text, color: colors.foreground }}>{title}</Text>
+        {tells && <Text style={{ fontSize: size.small, fontWeight: "600", color: hueOf(state, colors) }}>{says}</Text>}
+      </View>
+      <Text style={{ fontSize: size.small, color: colors.foregroundMuted }}>{used}</Text>
+    </BlockRow>
+    <Twig look={look} end={end} />
   </View>;
 });
 
@@ -135,9 +149,9 @@ export function ProjectRow({ look, project, where, last, onPress, onHold, onMenu
   </BlockRow></View>;
 }
 
-/** Leads to the older ones, and says when one of them wants something. Under a workspace it also clears away the ones there that are `over`. */
-export function MoreRow({ look, rest, last = true, under, over = 0, onPress, onClear }: { look: Look; rest: Space[]; last?: boolean; under?: Space; over?: number; onPress(): void; onClear?(): void }) {
-  const { colors, compact } = look, size = type(colors.theme, compact), doing = doingOf(family(rest)), label = rest.length ? t("Show {0} more", rest.length) : t("Show less");
+/** Leads to the older ones, and says when one of them wants something. */
+export function MoreRow({ look, rest, last = true, under, onPress }: { look: Look; rest: readonly Line[]; last?: boolean; under?: Space; onPress(): void }) {
+  const { colors, compact } = look, size = type(colors.theme, compact), doing = doingOf(rest), label = rest.length ? t("Show {0} more", rest.length) : t("Show less");
   return <View style={{ justifyContent: "center" }}>
     <BlockRow card {...{ colors, compact, last }} style={!!under && twigged(compact)} accessibilityLabel={[label, under && t("Subagents of {0}", under.title), ...doing.map(state => STATES[state])].filter(Boolean).join(", ")} onPress={onPress}>
       <View style={{ width: lead(compact), ...center }}><Icon name={rest.length ? "ChevronDown" : "ChevronUp"} size={compact ? 16 : 13} color={colors.foregroundMuted} /></View>
@@ -145,7 +159,6 @@ export function MoreRow({ look, rest, last = true, under, over = 0, onPress, onC
       <Doings doing={doing} colors={colors} compact={compact} />
     </BlockRow>
     {under && <Twig look={look} end />}
-    {onClear && over > 0 && <View style={{ position: "absolute", right: 4 }}><TextButton theme={colors.theme} compact={compact} label={t("Archive {0} finished", over)} name={t("Archive {0} finished {0|subagent|subagents} of {1}", over, under?.title)} onPress={onClear} /></View>}
   </View>;
 }
 

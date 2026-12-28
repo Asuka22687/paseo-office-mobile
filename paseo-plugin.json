@@ -4,6 +4,8 @@
   "description": "Experience Excel, PDF, Office files, a STEP and CAD viewer, Windchill PLM, and remote desktop in Paseo with a refined mobile UI inspired by One UI.",
   "icon": "icon.png",
   "media": [
+    "media/en/hero.png",
+    "media/en/workspaces.png",
     "media/en/excel.png",
     "media/en/drawing.png",
     "media/en/plm.png",
@@ -16,6 +18,8 @@
     "ko": {
       "description": "파세오에서 엑셀·PDF 오피스, STEP·CAD 뷰어, 파세오 리모트(TailRemote 원격 제어)를 One UI 감각의 모바일 UI로 경험해 보세요.",
       "media": [
+        "media/ko/hero.png",
+        "media/ko/workspaces.png",
         "media/ko/excel.png",
         "media/ko/drawing.png",
         "media/ko/plm.png",

@@ -6,7 +6,7 @@ import type { Features } from "../core/shared/features";
 import { useThere } from "./gone-pcs";
 
 /** What the plugin of one PC lends to the plugins of the others. */
-export type Pc = Pick<PluginClientContext, "subscribe" | "openScreen" | "openSettings"> & Partial<Pick<PluginClientContext, "rpc">> & Partial<PcState>;
+export type Pc = Pick<PluginClientContext, "subscribe" | "openScreen" | "openSettings"> & Partial<Pick<PluginClientContext, "rpc" | "workspaceLayout">> & Partial<PcState>;
 export type KnownPc = Pick<PluginHostSummary, "label" | "status"> & {
   id: string;
   /** Missing while it is not connected, and where the plugin is missing or older than this. */
@@ -67,11 +67,11 @@ export function follow(subscribe: (closed: () => void) => ReturnType<Pc["subscri
 let introduce = (_id: string) => {};
 
 /** Lets the plugins of the other PCs read this one's monitor and open its pages. */
-export function lendPc({ paseo, subscribe, rpc, openScreen, openSettings }: PluginClientContext) {
+export function lendPc({ paseo, subscribe, rpc, openScreen, openSettings, workspaceLayout }: PluginClientContext) {
   let id: string | undefined, state: PcState | undefined, mine: Pc | undefined, timer: ReturnType<typeof setTimeout> | undefined, stopped = false;
   function publish() {
     if (!id || stopped) return;
-    const known = id, next = mine = { subscribe, rpc, openScreen, openSettings, ...state };
+    const known = id, next = mine = { subscribe, rpc, openScreen, openSettings, workspaceLayout, ...state };
     change(pcs => pcs.set(known, next));
   }
   async function identify(wait: number) {

@@ -1,5 +1,7 @@
 # Paseo Office
 
+![Two phones side by side: the workspace list with subagents branching under the chat that called them, and a project folder with its controls along the bottom](media/en/hero.png)
+
 **Experience Excel, PDF, and your other Office files, a STEP and CAD viewer, and remote desktop in Paseo, all in a refined mobile UI inspired by One UI.**
 
 Paseo Office brings your Windows PC to your phone in a layout built for comfortable one-handed use. Edit spreadsheets, inspect 3D STEP models and CAD drawings, look up parts in Windchill PLM, handle Outlook mail, and review Git commits right from Paseo. When you need full access to the desktop itself, connect with TailRemote over a VPN or through the Paseo relay.
@@ -14,6 +16,14 @@ Every screen keeps content in the upper area and places controls along the botto
 - **Bottom-anchored controls.** Primary actions sit in a bottom bar, and menus open as bottom sheets for easy one-handed reach.
 - **Built like a native phone app.** Long-press a row to select, drag to pick multiple items, and step back naturally with the system back gesture.
 - **Ready for desktop too.** The same panels adapt cleanly to the desktop app with keyboard shortcuts and a denser layout.
+
+## Workspaces and subagents
+
+![The sidebar on a phone, with one part enlarged: three subagents unfolded as branches beneath the workspace that called them](media/en/workspaces.png)
+
+The workspace list in the sidebar puts whatever needs your answer at the top, with what is running right below. When an AI calls other agents to work in the same workspace, they gather beneath it as branches and fold into a single line however many there are. Unfold it to see questions first, then what is running, what failed, and what is done, and tap one to open its chat. The subagents that Claude Code or Codex runs inside its own chat join the same tree from Paseo 0.22.5.
+
+An agent that was given a workspace of its own is not a branch. It keeps its own row, marked with `↳` and the name of the chat that asked, and comes up under **Needs attention** only when it has a question for you.
 
 ## Excel, PowerPoint, Word, and PDF
 
@@ -53,10 +63,6 @@ Browse and search every drive across all connected Windows PCs, then copy, move,
 ## Tables in chat
 
 Every table in an AI reply gets two buttons under it. **Copy table** pastes into Excel, Word or Outlook as a real table on a PC, with part numbers such as `0012` or `1-2` left as written, and as tab-separated text from a phone. **Copy as image** puts a clean picture of the whole table on the clipboard, ready for a messenger, including the columns you would have to swipe to.
-
-## Workspaces and subagents
-
-The workspace list in the sidebar puts whatever needs your answer at the top, with what is running right below. When an AI hands work to other agents, they no longer fill that list: they gather as branches under the workspace that asked, and fold into a single line however many there are. Unfold it to see questions first, then what is running, what failed, and what is done, and tap **Archive n finished** to clear the finished ones in one go. A subagent with a question for you also appears under **Needs attention**.
 
 ## Outlook mail
 
