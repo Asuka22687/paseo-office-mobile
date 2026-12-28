@@ -26,7 +26,7 @@ colors toned as Paseo tones them.
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
-icon.png draws the "folder-tree" icon from Lucide (https://lucide.dev),
+icon.png is drawn after the "monitor-smartphone" icon from Lucide (https://lucide.dev),
 Copyright (c) Lucide Contributors, licensed under the ISC License
 (https://github.com/lucide-icons/lucide/blob/main/LICENSE).
 
