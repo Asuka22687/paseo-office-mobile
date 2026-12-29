@@ -170,7 +170,7 @@ function openSheet(name) {
     add("h3");
     row(tr("Send Ctrl+Alt+Del"), () => admin ? link?.word(words.sas) : askInstall(), { icon: ICONS.keyboard });
     row(tr("Lock PC"), () => admin ? post({ type: "power", action: "lock" }) : ask(tr("Lock PC"), tr("You'll need to unlock it at the PC."), tr("Lock"), () => post({ type: "power", action: "lock" })), { icon: ICONS.lock });
-    row(tr("Restart remote PC"), () => ask(tr("Restart"), tr("Unsaved work will be lost. Sign in on the PC to reconnect."), tr("Restart"), () => post({ type: "power", action: "restart" }), true), { icon: ICONS.restart });
+    row(tr("Restart remote PC"), () => ask(tr("Restart"), tr("Unsaved work will be lost and running agents will stop. Sign in on the PC to reconnect."), tr("Restart"), () => post({ type: "power", action: "restart" }), true), { icon: ICONS.restart });
     row(tr("Black screen"), setBlank, { icon: ICONS.blank, mark: "b", on: blank, more: tr("Hides the screen and blocks local input.") });
     if (!admin) row(tr("Control admin prompts & lock screen"), askInstall, { icon: ICONS.shield, more: tr("Approve once on the PC.") });
     row(tr("Quality, sound, connection"), () => openSheet("screens"), { icon: ICONS.screens, more: tr("Also available by holding 「Screen」.") });

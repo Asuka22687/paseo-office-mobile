@@ -52,14 +52,15 @@ export function changeLines(changes: GitChange[]): ChangeLine[] {
   });
 }
 /** What lies between the branch and its copy on the remote, and the one thing to do about it. A pull comes first: git refuses a push before it. */
-export function syncOf({ remotes, branch, upstream }: GitStatus): { text: string; next?: "pull" | "push"; count?: number } {
+export function syncOf({ remotes, branch, upstream }: GitStatus): { text: string; next?: "pull" | "sync" | "push"; count?: number } {
   // Its name says that already.
   if (!branch) return { text: "" };
   if (!remotes.length) return { text: t("Local repository only") };
   if (!upstream) return { text: t("Not pushed yet"), next: "push" };
   const { ahead, behind } = upstream, text = [behind && t("{0} to pull", behind), ahead && t("{0} to push", ahead)].filter(Boolean).join(" · ");
-  return { text: text || t("Up to date"), next: ahead && !behind ? "push" : "pull", count: behind || ahead };
+  return { text: text || t("Up to date"), next: ahead ? behind ? "sync" : "push" : "pull", count: behind || ahead };
 }
+export const syncLabel = (next: "pull" | "sync" | "push") => next === "pull" ? t("Pull") : next === "sync" ? t("Sync") : t("Push");
 export type Staged = "all" | "some" | "none";
 export const stagedOfAll = (changes: GitChange[]): Staged => changes.every(change => stagedOf(change) === "all") ? "all" : changes.some(change => stagedOf(change) !== "none") ? "some" : "none";
 export const stagedOf = ({ index, work, conflict }: GitChange): Staged => conflict || index === "." ? "none" : work === "." ? "all" : "some";

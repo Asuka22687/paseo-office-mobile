@@ -9,7 +9,7 @@ import { useListKeys } from "../../../kit/list-keys";
 import { useStable } from "../../../kit/use-stable";
 import { item, type MenuItem, type Pressed } from "../../../kit/design/menu-state";
 import { fileIcon } from "../../../kit/files/icons";
-import { changeLines, letterOf, split, stagedOf, stagedOfAll, syncOf, type Staged } from "./model";
+import { changeLines, letterOf, split, stagedOf, stagedOfAll, syncLabel, syncOf, type Staged } from "./model";
 import { Change, Chip, Field, FileName, Note, Row, Say, useGit, useKept, usePull } from "./ui";
 import { t } from "../../../core/shared/words";
 
@@ -114,7 +114,7 @@ export function Changes({ selected, select, top }: { selected: string | null; se
   const press = useStable(select), toggle = useStable((change: GitChange) => stage([change], stagedOf(change) !== "all"));
   const rowMenu = useStable((change: GitChange, event: Pressed) => menu(split(change.path).name, event, changeMenu(change)));
 
-  const sync = syncOf(status), pulls = sync.next === "pull";
+  const sync = syncOf(status), pulls = sync.next !== "push";
   return <View ref={keys.ref} style={{ flex: 1 }}><FlatList {...float.list} style={{ flex: 1 }} data={lines} keyExtractor={line => "head" in line ? "\n" + line.head : (line.change.work === "?" ? "?" : "") + line.change.path} keyboardShouldPersistTaps="handled" initialNumToRender={30} {...pull}
       contentContainerStyle={{ paddingTop: float.top, paddingBottom: 24 + float.bottom }}
       ListHeaderComponent={<View style={{ paddingTop: compact ? 4 : 6 }}>
@@ -125,9 +125,9 @@ export function Changes({ selected, select, top }: { selected: string | null; se
         {status.stashes > 0 && <TaskRow {...{ theme, compact }} icon="Archive" title={t("{0} stashed {0|change|changes}", status.stashes)} actions={[
           { label: t("Clear"), tone: "danger", disabled: busy || conflicts > 0, onPress: () => ask({ title: t("Drop latest stash?"), label: t("Clear"), danger: true, text: t("You can undo right after.##2"), run: () => void act({ type: "drop" }) }) },
           { label: t("Pop"), disabled: busy || conflicts > 0, onPress: () => void act({ type: "unstash" }) }]} />}
-        {/* A computer has buttons for it at the top. */}
-        {compact && !status.doing && !conflicts && !!sync.next && (!!sync.count || !pulls) && <TaskRow theme={theme} icon={pulls ? "ArrowDown" : "ArrowUp"} title={sync.text} detail={status.upstream?.name ?? t("Pushes as a new branch on remote")}
-          actions={[{ label: pulls ? t("Pull") : t("Push"), disabled: busy || !pulls && !status.head, onPress: () => void act({ type: sync.next! }) }]} />}
+        {/* A computer has buttons for it at the top, but none that does both. */}
+        {(compact || sync.next === "sync") && !status.doing && !conflicts && !!sync.next && (!!sync.count || !pulls) && <TaskRow {...{ theme, compact }} icon={sync.next === "sync" ? "ArrowDownUp" : pulls ? "ArrowDown" : "ArrowUp"} title={sync.text} detail={status.upstream?.name ?? t("Pushes as a new branch on remote")}
+          actions={[{ label: syncLabel(sync.next), disabled: busy || !pulls && !status.head, onPress: () => void act({ type: sync.next! }) }]} />}
         {top}
         {changes.length > 0 && (!compact ? <ListBar {...{ theme, compact }} text={t("{0} {0|change|changes}{1}{2}", status.total.toLocaleString(), staged ? t(" · {0} selected", staged) : "", status.total > changes.length ? t(" · showing {0}", changes.length) : "")}>
           {wide && selected && <TextButton {...{ theme, compact }} label={t("Full diff")} onPress={() => select(null)} />}

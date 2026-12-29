@@ -20,10 +20,11 @@ import { listMemory } from "../shared";
 import { Block } from "./block";
 import { PROJECTS, useDrag } from "./drag";
 import { HostButton } from "../../../kit/inside/host-button";
-import { named, settled, treeOf } from "./family";
+import { named, settled, treeOf, treesOf, turned } from "./family";
 import { arrange, cut, folds, heard, IDLE_DAYS, isBusy, isIdle, isResting, looseOf, moves, placedBy, questionOf, reorder, sectionsOf, settle, single, sortPcs, waitingOn, workingOn, type Pc, type Section, type Space } from "./model";
 import { canBeginLoose, doorsOf, hostOf, useBoard, useHands } from "./paseo";
 import { OffPc, PcChoice, pcMenu } from "./pcs";
+import { byTime } from "./recent";
 import { PluginRows } from "../../../kit/inside/plugin-rows";
 import { type Kept, useRemoval } from "./removal";
 import { type Leaving, RemoveProject } from "./remove-project";
@@ -97,16 +98,20 @@ export function WorkspaceList(props: SidebarViewProps) {
   if (!memory) return null;
 
   const all = named(board.spaces.filter(({ key }) => !removal.isGone(key)).map(space => heard(space, lost))), jobs = settled(told.jobs, all), spaces = own ? all.filter(({ host }) => host === own.id) : all;
-  const clear = new Map<Filter, Space[]>([...[...new Set([...pcs.keys(), ...spaces.map(({ host }) => host)])].filter(lost).map((id): [Filter, Space[]] => [`off:${id}`, spaces.filter(({ host }) => host === id)]), ["resting", spaces.filter(isResting)], ["idle", spaces.filter(space => isIdle(space, now))]]);
+  // Of a lost PC nobody knows what rests. Its own are cleared by themselves.
+  const known = spaces.filter(({ host }) => !lost(host));
+  const clear = new Map<Filter, Space[]>([...[...new Set([...pcs.keys(), ...spaces.map(({ host }) => host)])].filter(lost).map((id): [Filter, Space[]] => [`off:${id}`, spaces.filter(({ host }) => host === id)]), ["resting", known.filter(isResting)], ["idle", known.filter(space => isIdle(space, now))]]);
   const filter = picking?.filter ?? null, clearOf = (filter: Filter) => clear.get(filter) ?? [];
   const shownAs = { online, order: memory.order, placed: memory.placed, jobs };
   whole = sectionsOf(all, board.projects, shownAs);
-  const sections = filter ? sectionsOf(clearOf(filter), [], { ...shownAs, gather: false }) : own ? sectionsOf(all, board.projects, { ...shownAs, only: own.id }) : whole;
+  const placed = filter ? sectionsOf(clearOf(filter), [], { ...shownAs, gather: false }) : own ? sectionsOf(all, board.projects, { ...shownAs, only: own.id }) : whole, sections = memory.recent && !filter ? byTime(placed, now, memory.busy) : placed;
   // Nobody looks for the projects that nothing was begun in, until there is nothing else.
   const isFolded = (section: Section) => { const { kind, key } = section; return !filter && (kind === "empty" ? !open.has(key) && spaces.length > 0 : folds(section) && (kind === "busy" ? !memory.busy : memory.folded.includes(key))); }, shownOf = (section: Section) => cut(section, !!filter || open.has(section.key)).shown;
   const seen = sections.flatMap(section => isFolded(section) ? [] : shownOf(section));
   // One that left what is looked for is not seen any more, as when its PC is back or somebody wrote in it, and is not to go with the rest.
   const eligible = filter ? clearOf(filter) : all, chosen = eligible.filter(({ key }) => picking?.keys.has(key));
+  // It does not come back by itself either.
+  if (picking && filter && chosen.length < picking.keys.size) setPicking({ filter, keys: new Set(keysOf(chosen)) });
   // Nor is it to go with a question that is still open. What only goes on is asked about as it is by now: one at work changes all the time.
   const asked = asking ? eligible.filter(({ key, host }) => asking.keys.includes(key) && !(asking.erase && lost(host))) : [];
   if (asking && asked.length < asking.keys.length) setAsking(null);
@@ -133,7 +138,8 @@ export function WorkspaceList(props: SidebarViewProps) {
   const leave = () => doors.leave().then(() => toast.show(t("You can turn it back on under Plugins in Paseo settings")));
   const waiting = waitingOn(all), working = workingOn(all), bringing = (at: Place) => onePc(gone, at, "MonitorCheck", t("Which PC to show again?"), t("Show hidden PCs"), ({ name }) => t("Show hidden ‘{0}’", name), pc => bring([pc]));
   /** What is picked and no longer seen would be archived with the rest. It is another list, and begins at its top. */
-  const see = (pc: string | null) => { stop(); change(memory => ({ ...memory, pc })); drag.scroll.ref.current?.scrollTo({ y: 0, animated: false }); };
+  const anew = (edit: Parameters<typeof change>[0]) => { stop(); change(edit); drag.scroll.ref.current?.scrollTo({ y: 0, animated: false }); };
+  const see = (pc: string | null) => anew(memory => ({ ...memory, pc })), arrangeBy = (recent: boolean) => anew(memory => ({ ...memory, recent }));
   const choosePc = (event: GestureResponderEvent) => {
     const at = under(event), { onAddHost, onManageHosts, onOpenHostSettings } = hostButton.current?.doors ?? {};
     showMenu("PC", at, [...pcMenu([...pcs.values()], own?.id ?? null, waiting, working, see),
@@ -149,9 +155,10 @@ export function WorkspaceList(props: SidebarViewProps) {
       // With one PC left there is no list of them to have this.
       !several && bringing(at),
       !!removal.waiting.length && item("undo", t("Undo {0} pending {0|archive|archives}", removal.waiting.length), "Undo2", () => removal.undo(removal.waiting))],
-    [sections.some(section => folds(section) && !isFolded(section)) ? item("fold", t("Collapse all"), "ChevronsDownUp", () => change(memory => ({ ...memory, folded: whole.map(({ key }) => key), busy: false })))
+    [item("recent", t("Newest first"), "Clock", () => arrangeBy(true), memory.recent), item("projects", t("Group by project"), "Folder", () => arrangeBy(false), !memory.recent),
+      ...memory.recent ? [] : [sections.some(section => folds(section) && !isFolded(section)) ? item("fold", t("Collapse all"), "ChevronsDownUp", () => change(memory => ({ ...memory, folded: whole.map(({ key }) => key), busy: false })))
       : item("unfold", t("Expand all"), "ChevronsUpDown", () => change(memory => ({ ...memory, folded: [], busy: true }))),
-      !!(memory.order.length || Object.keys(memory.placed).length) && item("sort", t("Reset order to most recent"), "ArrowDownUp", () => change(memory => ({ ...memory, order: [], placed: {} })))],
+      !!(memory.order.length || Object.keys(memory.placed).length) && item("sort", t("Reset manual order"), "ArrowDownUp", () => change(memory => ({ ...memory, order: [], placed: {} })))]],
     [item("leave", t("Use default Paseo list"), "PanelLeft", () => tell(leave()))],
   ]); };
   const projectMenu = (project: Leaving, event: GestureResponderEvent) => showMenu(project.title, held(event), [[{ ...item("remove", t("Remove from list"), "FolderMinus", () => setLeaving(project)), danger: true }]]);
@@ -180,9 +187,9 @@ export function WorkspaceList(props: SidebarViewProps) {
       else drag.lift(block, keysOf(shownOf(section)), space.key, () => pickOne(space));
     },
     fold: block => block === "empty" ? setOpen(open => toggle(open, block)) : block === "busy" ? foldBusy() : change(memory => ({ ...memory, folded: [...toggle(memory.folded, block)] })),
-    unfold: (block, space) => setOpen(open => toggle(open, treeOf(block, space))),
+    unfold: (block, space) => setOpen(open => turned(block, space, open)),
     // Closed from its end, a long one would leave the list somewhere among what comes after it.
-    more: (block, under) => { const key = under ? treeOf(block, under, true) : block; if (open.has(key)) drag.reveal(PROJECTS, block); setOpen(open => toggle(open, key)); },
+    more: (block, under) => { const key = under ? treeOf(block, under, "all") : block; if (open.has(key)) drag.reveal(PROJECTS, block); setOpen(open => toggle(open, key)); },
     beginLoose: doors.beginLoose,
     lift(block, event, project) {
       const section = blocks.find(({ key }) => key === block)!, own = project ? single(project) : section.kind === "project" && section, still = own ? () => projectMenu(own, event) : undefined;
@@ -204,7 +211,7 @@ export function WorkspaceList(props: SidebarViewProps) {
     const loose = canBeginLoose(place);
     // Of one PC alone there is always the way to begin something without a project. With all of them that would be a line for each.
     const only = own ?? (pcs.size === 1 ? [...pcs.values()][0] : null);
-    blocks = loose && only && online(only.id) && !picking && !sections.some(({ kind }) => kind === "none") ? arrange([...sections, looseOf(only.id)], memory.order) : sections;
+    blocks = loose && !memory.recent && only && online(only.id) && !picking && !sections.some(({ kind }) => kind === "none") ? arrange([...sections, looseOf(only.id)], memory.order) : sections;
     const first = picking && clearing.length ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 10 }}>
       {clearing.map(({ id, name }) => <Pill key={id} theme={theme} compact={compact} label={`${ASLEEP[id] ? name : t("‘{0}’ offline", name)} ${clearOf(id).length}`} on={filter === id} onPress={() => filter === id ? pick(null) : pickAll(id)} />)}
     </View> : !(compact && (picking || found)) && <View style={{ ...line, paddingBottom: compact ? 2 : 4 }}>
@@ -220,7 +227,7 @@ export function WorkspaceList(props: SidebarViewProps) {
         {compact && first}
         {own && lost(own.id) && !picking && <OffPc look={look} onDrop={() => drop(own)} />}
         {blocks.map(section => <Block key={section.key} look={look} acts={acts} section={section} now={now} pcs={pcs} mixed={several && !own} folded={isFolded(section)} opened={open.has(section.key)} filtered={!!filter} loose={loose}
-          trees={section.spaces.flatMap(space => space.jobs ? [treeOf(section.key, space), treeOf(section.key, space, true)].filter(key => open.has(key)) : [])}
+          trees={section.spaces.flatMap(space => space.jobs ? treesOf(section.key, space, open) : [])}
           here={section.spaces.some(({ key }) => key === doors.here) ? doors.here : null} picked={picking && section.spaces.flatMap(({ key }) => picking.keys.has(key) ? [key] : [])}
           add={drag.add} laid={drag.laid} lifted={drag.lifted && (drag.lifted.list === section.key || drag.lifted.id === section.key) ? drag.lifted : null} />)}
         {!sections.length && <Text style={{ padding: 24, textAlign: "center", fontSize: size.text, color: colors.foregroundMuted }}>

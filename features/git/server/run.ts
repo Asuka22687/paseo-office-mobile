@@ -162,7 +162,7 @@ const WRONG = (): [RegExp, string, RegExp?][] => [
   [/stale info/, t("Remote changed again. Check incoming commits.")],
   [/GH001|exceeds GitHub's file size limit/, t("GitHub rejects files over 100 MB. Remove it from the commit.")],
   [/GH006|protected branch/i, t("GitHub rejected pushing to a protected branch. Push to a new branch instead.")],
-  [/\[rejected\]|non-fast-forward|fetch first/, t("{0}. Pull first.", REJECTED())],
+  [/\[rejected\]|non-fast-forward|fetch first/, t("{0}. Pull before you push.", REJECTED())],
   [/untracked working tree files would be (?:overwritten|removed)|already exists, no checkout/, TAKEN(), NAMED],
   [/would be overwritten by|commit your changes or stash|not uptodate|cannot (?:revert|pull|merge|rebase).*(?:uncommitted|unstaged)/i, IN_THE_WAY(), NAMED],
   [/pathspec .* did not match any file/, t("The file list changed and was refreshed. Try again.")],

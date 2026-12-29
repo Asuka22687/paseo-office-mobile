@@ -104,6 +104,7 @@ const action = z.discriminatedUnion("type", [
   /** `replace` is the remote commit the user agreed to overwrite. */
   z.object({ type: z.literal("push"), replace: hash.optional() }),
   z.object({ type: z.literal("pull") }),
+  z.object({ type: z.literal("sync") }),
   z.object({ type: z.literal("fetch") }),
   z.object({ type: z.literal("checkout"), kind: z.enum(["branch", "remote", "commit"]), name: path }),
   z.object({ type: z.literal("branch"), name: path, from: hash.optional() }),

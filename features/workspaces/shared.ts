@@ -16,6 +16,8 @@ export const listMemory = defineSettings({
     folded: z.array(z.string()).default([]),
     /** Whether all that is at work stands open at the top. Closed it is one line. */
     busy: z.boolean().default(false),
+    /** Whether all stand by when they were last used, and not by project. */
+    recent: z.boolean().default(false),
     /** The projects in the order they were pulled into. Others follow by their last use. */
     order: z.array(z.string()).default([]),
     /** Of a project, the workspaces that were given a place, and when. */

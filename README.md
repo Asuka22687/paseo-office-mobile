@@ -21,9 +21,11 @@ Every screen keeps content in the upper area and places controls along the botto
 
 ![The sidebar on a phone, with one part enlarged: three subagents unfolded as branches beneath the workspace that called them](media/en/workspaces.png)
 
-The workspace list in the sidebar puts whatever needs your answer at the top, with what is running right below. When an AI calls other agents to work in the same workspace, they gather beneath it as branches and fold into a single line however many there are. Unfold it to see questions first, then what is running, what failed, and what is done, and tap one to open its chat. The subagents that Claude Code or Codex runs inside its own chat join the same tree. It unfolds wherever the chat stands: under what needs you, under what is running, and in its project.
+The workspace list in the sidebar puts whatever needs your answer at the top, with what is running right below. When an AI calls other agents to work in the same workspace, they gather beneath it as branches and fold into a single line however many there are. Unfold it to see questions first, then what is running, what failed, and what is done, and tap one to open its chat. The subagents that Claude Code or Codex runs inside its own chat join the same tree. It unfolds wherever the chat stands: under what needs you, under what is running, and in its project. At the top, those that are running or have a question are open without a tap.
 
 An agent that was given a workspace of its own is not a branch. It keeps its own row, marked with `↳` and the name of the chat that asked, and comes up under **Needs attention** only when it has a question for you.
+
+Choose **Newest first** in the `⋯` menu to line up the workspaces and worktrees of all projects under Today, Yesterday, and the days before. The times count what a schedule or another agent has finished, not only your own last message. Cleaning up resting workspaces leaves out every one that belongs to a job still under way.
 
 ## Excel, PowerPoint, Word, and PDF
 
@@ -58,7 +60,7 @@ Paseo Office connects through whichever route works first, keeps probing for a d
 
 ![A project folder with documents, drawings, and media on mobile and desktop](media/en/files.png)
 
-Browse and search every drive across all connected Windows PCs, then copy, move, zip, or delete files with undo support. Preview photos and videos in place, and attach any file directly to your AI chat. Inside Git repositories, inspect diffs line by line, commit, push, and browse commit history.
+Browse and search every drive across all connected Windows PCs, then copy, move, zip, or delete files with undo support. Preview photos and videos in place, and attach any file directly to your AI chat. Inside Git repositories, inspect diffs line by line, commit, push, and browse commit history. When both sides have new commits, **Sync** pulls and pushes in one tap.
 
 ## Tables in chat
 

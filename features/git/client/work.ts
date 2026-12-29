@@ -80,7 +80,7 @@ export function useWork(host: string, desk: Desk, path: string | null | undefine
       let job = await withRetry(() => start({ root, action, ...(carry ? { carry } : {}), request }), { attempts: 6, timeoutMs: 15_000, longestMs: 5000 });
       while (!job.result) {
         const { id, progress } = job;
-        if (!quiet) setNotice({ text: progress || t("Working…"), root, job: ["clone", "push", "pull", "fetch", "commit"].includes(action.type) ? id : undefined });
+        if (!quiet) setNotice({ text: progress || t("Working…"), root, job: ["clone", "push", "pull", "sync", "fetch", "commit"].includes(action.type) ? id : undefined });
         // It answers as soon as that is over, and else after a second. The PC goes on without the phone, also through a change from Wi-Fi to mobile data.
         job = await withRetry(() => poll({ id }), { attempts: 300, timeoutMs: 15_000, longestMs: 5000 });
       }

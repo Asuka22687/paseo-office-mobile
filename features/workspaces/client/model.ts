@@ -6,6 +6,8 @@ import { t } from "../../../core/shared/words";
 
 /** So many of a project are shown before Show more. */
 export const SHOWN = 3;
+/** And so many of a day. */
+const DAY_SHOWN = 10;
 /** A workspace nobody wrote in for so long counts as unused. */
 export const IDLE_DAYS = 30;
 const DAY = 86_400_000;
@@ -16,7 +18,7 @@ export type Doing = Exclude<SpaceState, "done">;
 /** What a line of the list tells, of a workspace or of a `Job` in one. */
 export interface Line {
   key: string; host: string; title: string; state: SpaceState;
-  /** When somebody last wrote in it, or when it was made. 0 where an old PC does not say. */
+  /** When something was last done in it (`Past`), or when it was made. 0 where an old PC does not say. */
   used: number;
 }
 /**
@@ -36,10 +38,14 @@ export interface Space extends Line {
   leaving: boolean;
   /** The workspace whose AI had this one made for a job, and hears when that is done. */
   asker: string | null;
+  /** The same, also once the user has a conversation of their own in it: the other one may still be called. */
+  lead: string | null;
   /** The user wrote in it, too. */
   spoken: boolean;
   /** Once that is looked up (`named`): what the one is called that it works for. */
   by?: string;
+  /** Likewise: what goes on in the family it belongs to, of those that asked one another, while not all of them are done. */
+  kin?: SpaceState;
   /** What stands under it in the list. */
   jobs?: readonly Job[];
 }
@@ -51,12 +57,22 @@ export interface Pc { id: string; name: string; state: "on" | "trying" | "lost" 
  * (`wants`), what is at work (`busy`) and what is pinned, after them what has no project (`none`, one block for each PC) and the projects
  * nothing was begun in (`empty`).
  */
-export interface Section { kind: "wants" | "busy" | "pinned" | "project" | "none" | "empty"; key: string; title: string; projects: Project[]; spaces: Space[];
+export interface Section { kind: "wants" | "busy" | "pinned" | "project" | "none" | "empty" | "day"; key: string; title: string; projects: Project[]; spaces: Space[];
   /** What goes on in it, also with those that stand in a block further up. */
   doing: Doing[] }
 
 /** A project by itself, as it is taken out of the list. */
 export const single = (project: Project) => ({ key: project.key, title: project.name, projects: [project] });
+
+/**
+ * When something was last done in a workspace, whoever had it done. `asked` is when the user last wrote there, and what a schedule or another AI has
+ * done is not in that. At rest it is when its last conversation `ended`, and at work when it `began`: each answer to a question begins it anew for
+ * Paseo, so the first is kept, or the rows would jump about. Of the workspace and of its conversations Paseo tells one after the other. While only one
+ * of them has heard of it (`open`), it stays as it was.
+ */
+export interface Past { used: number; busy: boolean }
+export const pastOf = ({ asked, began, ended, busy, open }: { asked: number; began: number; ended: number; busy: boolean; open: boolean }, before?: Past): Past =>
+  ({ used: Math.max(asked, before && (busy ? before.busy : open) ? before.used : busy ? began : ended), busy });
 
 const NONE = "none:";
 export const newest = (a: Line, b: Line) => b.used - a.used || compareNames(a.title, b.title) || (a.key < b.key ? -1 : 1);
@@ -113,10 +129,10 @@ const countOn = (are: (space: Space) => boolean) => (spaces: Space[]) => {
 export const waitingOn = countOn(wants), workingOn = countOn(works);
 /** The only one at work stands at the top itself: a head over it would have to be opened to say the same. */
 export const isLone = ({ kind, spaces }: Section) => kind === "busy" && spaces.length === 1;
-/** Whether it can be closed. What waits for the user cannot, and the projects nothing was begun in are closed by themselves. */
-export const folds = (section: Section) => section.spaces.length > 0 && section.kind !== "wants" && !isLone(section);
+/** Whether it can be closed. What waits for the user and what is only a stretch of time cannot, and the projects nothing was begun in are closed by themselves. */
+export const folds = (section: Section) => section.spaces.length > 0 && section.kind !== "wants" && section.kind !== "day" && !isLone(section);
 /** What tells of others comes and goes by itself and stays at the top. Everything else can be put elsewhere. */
-export const moves = ({ kind }: Section) => kind !== "wants" && kind !== "busy";
+export const moves = ({ kind }: Section) => kind !== "wants" && kind !== "busy" && kind !== "day";
 /** How they stand until somebody moves them: what is pinned, the projects, what has none, and the projects nothing was begun in. */
 const level = (key: string) => key === "pinned" ? 0 : key === "empty" ? 3 : key.startsWith(NONE) ? 2 : 1;
 /** All of these keys and all that ever got a place, as they were put. One without a place stands behind the last of its own kind. */
@@ -208,7 +224,7 @@ export const namesOf = (names: string[]) => names.length > 2 ? t("{0} +{1}", nam
 
 /** What of a section stands in the list, and what waits behind Show more. Whatever is pinned was chosen to be seen, and what waits for the user has to be. */
 export function cut({ kind, spaces }: Section, open: boolean): { shown: Space[]; rest: Space[] } {
-  const at = open || kind === "pinned" || kind === "wants" || kind === "busy" ? spaces.length : SHOWN;
+  const at = open || kind === "pinned" || kind === "wants" || kind === "busy" ? spaces.length : kind === "day" ? DAY_SHOWN : SHOWN;
   return { shown: spaces.slice(0, at), rest: spaces.slice(at) };
 }
 
@@ -221,8 +237,11 @@ export const doingOf = (spaces: readonly Line[]) => (Object.keys(STATES) as Doin
 
 /** Something in it would be stopped. */
 export const isBusy = (state: string) => state === "running" || state === "waiting" || state === "needs_input";
-/** Nothing goes on in it, and it neither waits for the user nor is held on to. */
-export const isResting = ({ state, pinned }: Space) => state === "done" && !pinned;
+/**
+ * Nothing goes on in it, and it neither waits for the user nor is held on to. Nor does the work it is a part of go on: the one that asked for it may
+ * ask again or still need its folder, and one that asked is yet to be answered.
+ */
+export const isResting = ({ state, pinned, kin }: Space) => state === "done" && !pinned && !kin;
 export const isIdle = (space: Space, now: number) => isResting(space) && space.used > 0 && now - space.used > IDLE_DAYS * DAY;
 
 export function ago(used: number, now: number): string {
@@ -235,8 +254,8 @@ export function ago(used: number, now: number): string {
 export const projectQuestion = (spaces: Space[]) => [spaces.length > 0 && t("{0} {0|workspace|workspaces} inside will be archived.", spaces.length), questionOf(spaces), t("Folders and files stay on your PC.")].filter(Boolean).join(" ");
 /** What has to be asked before these are archived, or nothing where all of it can be taken back. `erase`: they are deleted, which never can. */
 export function questionOf(spaces: Space[], erase = false): string {
-  const busy = spaces.filter(({ state }) => isBusy(state)).length, folders = spaces.filter(({ worktree }) => worktree).length;
-  return [erase && t("All chats will be deleted permanently."), busy > 0 && (spaces.length > 1 ? erase ? t("{0} {0|is|are} still running and will stop if deleted.", busy) : t("{0} {0|is|are} still running and will stop if archived.", busy)
+  const busy = spaces.filter(({ state }) => isBusy(state)).length, folders = spaces.filter(({ worktree }) => worktree).length, needed = spaces.filter(({ state, kin, worktree }) => !isBusy(state) && kin && isBusy(kin) && (erase || worktree)).length;
+  return [erase && t("All chats will be deleted permanently."), needed > 0 && (spaces.length > 1 ? t("{0} {0|works|work} with another chat that is still running.", needed) : t("Another chat it works with is still running.")), busy > 0 && (spaces.length > 1 ? erase ? t("{0} {0|is|are} still running and will stop if deleted.", busy) : t("{0} {0|is|are} still running and will stop if archived.", busy)
     : erase ? t("Still running. Deleting will stop it.") : t("Still running. Archiving will stop it.")),
     erase && folders < spaces.length && t("Project files are kept."), folders > 0 && (spaces.length > 1 ? t("{0} {0|is a worktree|are worktrees}, so {0|its|their} folders will also be deleted.", folders) : t("This is a worktree, so its folder will also be deleted."))].filter(Boolean).join(" ");
 }

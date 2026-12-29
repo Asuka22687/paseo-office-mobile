@@ -6,7 +6,7 @@ import { isBusy, type Space } from "./model";
 import { useHands } from "./paseo";
 import { t } from "../../../core/shared/words";
 
-/** After how long a PC is asked first what has happened there since. */
+/** After how long it counts what has happened there since. */
 const LATE_MS = 60_000;
 /** Before one that got lost on the way is asked for again. */
 const AGAIN_MS = 5000;
@@ -41,13 +41,20 @@ export function useRemoval({ spaces, online, marks, change }: {
   /** Has the PC archive one. `told` is what the user heard would be lost, and agreed to: anything else since is told first. */
   async function perform(space: Space, { at, stop }: Mark, told?: string) {
     const sure = told !== undefined;
-    // Taken back while others of its PC went first.
-    if (!sure && !(space.key in latest.current.marks)) return;
+    // Taken back, while others of its PC went first or until that had answered.
+    const over = () => !sure && latest.current.marks[space.key]?.at !== at;
+    if (over()) return;
     try {
-      if (!sure && Date.now() - at > LATE_MS) {
-        const now = await hands.ask(space);
-        if (now && (now.used > at || !stop && isBusy(now.state))) return back(space, t("Used again after archiving"));
-      }
+      // The one that had it made may go on in its folder, which goes with it. Its conversations would come back when they are called.
+      const asker = space.worktree ? spaces.find(({ key }) => key === space.lead) : undefined;
+      const [now, caller] = sure ? [] : await Promise.all([space, ...asker ? [asker] : []].map(one => hands.ask(one)));
+      if (over()) return;
+      const late = Date.now() - at > LATE_MS;
+      if (late && now && (now.used > at || !stop && isBusy(now.state))) return back(space, t("Used again after archiving"));
+      // They end with it, and Paseo does not say so.
+      if (now?.waking) return back(space, t("{0} {0|schedule|schedules} will be lost", now.waking), true);
+      if (caller?.waking) return back(space, t("A chat that uses this folder is waiting for its schedule"), true);
+      if (late && caller && isBusy(caller.state) && !latest.current.marks[asker!.key]?.stop) return back(space, t("A chat that uses this folder is still running"), true);
       let answer = await hands.archive(space);
       // An older PC knows no reasons, and no `force` either.
       if (!answer.done && answer.force && (answer.why === told || stop && answer.stops)) answer = await hands.archive(space, true);
@@ -55,6 +62,7 @@ export function useRemoval({ spaces, online, marks, change }: {
       setGone(gone => [...gone.filter(key => key !== space.key), space.key]);
       unmark([space.key]);
     } catch (error) {
+      if (over()) return;
       // Not heard is not refused: the mark stays for the next try.
       if (!sure && (isTransportError(error) || !latest.current.online(space.host))) return void lost.current.set(space.key, Date.now() + AGAIN_MS);
       back(space, friendlyError(error));

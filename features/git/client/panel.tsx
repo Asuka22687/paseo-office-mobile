@@ -320,7 +320,7 @@ function NoticeBar({ notice, busy, settled, close, cancel, replaceRemote, carry,
     {!busy && (rejected || overlaps || aside) ? <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
       {rejected ? <>
         <Chip label={t("Force push…")} tone="danger" onPress={replaceRemote} />
-        <Chip icon="ArrowDown" label={t("Pull")} tone="accent" onPress={() => void act({ type: "pull" }, root)} />
+        <Chip icon="ArrowDownUp" label={t("Sync")} tone="accent" onPress={() => void act({ type: "sync" }, root)} />
       </> : aside ? <Chip icon="Trash2" label={t("Drop stash")} onPress={() => void act({ type: "drop", hash: aside }, root)} /> : <Chip icon="Archive" label={t("Stash changes and continue")} tone="accent" onPress={() => carry(failed!)} />}
     </View> : null}
   </View>;

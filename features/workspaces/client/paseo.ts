@@ -3,7 +3,7 @@ import { type AgentRef, all as app, SUBAGENT, type Subagent, type WorkspaceRef }
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SidebarViewProps } from "../../../core/client/feature";
 import { pcOf } from "../../../kit/pcs";
-import { type Job, type Pc, type Project, type Space, type SpaceState, variant } from "./model";
+import { isBusy, type Job, type Past, pastOf, type Pc, type Project, type Space, type SpaceState, variant } from "./model";
 import { routerNear } from "../../../kit/inside/router";
 import { placeOf } from "../../../kit/inside/tree";
 import { t } from "../../../core/shared/words";
@@ -13,32 +13,47 @@ import { t } from "../../../core/shared/words";
 
 const STATES: readonly string[] = ["needs_input", "failed", "running", "waiting", "attention", "done"] satisfies SpaceState[];
 /** One without a reference cannot be opened. A state that is not known here asks for nothing. */
-export function spaceOf({ ref, hostId, project, projectDisplayName, name, title, branch, indicator, lastPromptAt, createdAt, pinnedAt, kind, archivingAt, parentWorkspace }: PluginWorkspaceSnapshot): Told | null {
+export function spaceOf({ ref, hostId, project, projectDisplayName, name, title, branch, indicator, lastPromptAt, createdAt, statusEnteredAt, pinnedAt, kind, archivingAt, parentWorkspace }: PluginWorkspaceSnapshot): Told | null {
   if (!ref?.key) return null;
+  const state = STATES.includes(indicator) ? indicator : "done";
   return {
-    key: ref.key, ref, host: hostId ?? ref.hostId, title: title || name || t("Untitled"), named: !!title, branch: branch ?? null, state: STATES.includes(indicator) ? indicator : "done",
-    used: Date.parse(lastPromptAt ?? createdAt ?? "") || 0, pinned: !!pinnedAt, worktree: kind === "worktree", leaving: !!archivingAt, asker: parentWorkspace?.key ?? null, spoken: !!lastPromptAt,
+    key: ref.key, ref, host: hostId ?? ref.hostId, title: title || name || t("Untitled"), named: !!title, branch: branch ?? null, state, began: isBusy(state) && Date.parse(statusEnteredAt ?? "") || 0,
+    used: Date.parse(lastPromptAt ?? createdAt ?? "") || 0, pinned: !!pinnedAt, worktree: kind === "worktree", leaving: !!archivingAt, asker: parentWorkspace?.key ?? null, lead: parentWorkspace?.key ?? null, spoken: !!lastPromptAt,
     project: project ? { key: project.key, ref: project, host: hostId ?? ref.hostId, name: projectDisplayName ?? "" } : null,
   };
 }
-/** `named` is false where it has only the name of its folder. */
-interface Told extends Space { named: boolean }
-/** A conversation in the workspace `at`. `by` is the one that had it begun, and hears of it. */
-interface Talk { ref: AgentRef; at: WorkspaceRef; title: string; since: string; by: string | null; state: SpaceState }
+/** `named` is false where it has only the name of its folder. `used` is when the user last wrote there, and `began` when it went to work, while it is. */
+interface Told extends Space { named: boolean; began: number }
+/** A conversation in the workspace `at`. `by` is the one that had it begun, and hears of it. While it is at work it has not `ended`: Paseo tells of each word then. */
+interface Talk { ref: AgentRef; at: WorkspaceRef; title: string; since: string; ended: string; unread: boolean; by: string | null; state: SpaceState }
 export function talkOf(one: PluginAgentSnapshot): Talk | null {
   if (!one.workspace?.key || !one.ref?.key) return null;
-  const { ref, workspace: at, title, createdAt, parentAgent, status, pendingPermissions, backgroundWork } = one;
-  return { ref, at, title: title ?? "", since: createdAt ?? "", by: parentAgent?.key ?? null,
-    state: pendingPermissions.length ? "needs_input" : status === "error" ? "failed" : status === "running" || status === "initializing" ? "running" : backgroundWork?.count ? "waiting" : "done" };
+  const { ref, workspace: at, title, createdAt, lastActivityAt, requiresAttention, parentAgent, status, pendingPermissions, backgroundWork } = one;
+  const state = pendingPermissions.length ? "needs_input" : status === "error" ? "failed" : status === "running" || status === "initializing" ? "running" : backgroundWork?.count ? "waiting" : "done";
+  return { ref, at, title: title ?? "", since: createdAt ?? "", ended: isBusy(state) ? "" : lastActivityAt ?? "", unread: !!requiresAttention, by: parentAgent?.key ?? null, state };
 }
-const talkedOf = variant<"title" | "asker" | "state">();
+/** What a PC last said of the end of a conversation, and what it is. */
+interface End { told: string; ended: string; unread: boolean }
+/**
+ * A PC that has put a conversation away says that it ended when somebody read it. Nothing was done there then, and it keeps the time it had. `ends` is
+ * what was known of them, and is kept up to date.
+ */
+export function unlooked(talk: Talk, ends: Map<string, End>): Talk {
+  const { ref: { key }, ended: told, unread } = talk, before = ends.get(key), ended = before && told && (told === before.told || before.unread && !unread) ? before.ended : told;
+  ends.set(key, { told, ended, unread });
+  return ended === told ? talk : { ...talk, ended };
+}
+const talkedOf = variant<"title" | "asker" | "state" | "used">();
 /**
  * What only the conversations in a workspace tell. One that an AI had made has its name there, and was handed to the user where nobody else hears of what
- * is said in it. And of one that works for another in the same workspace Paseo tells that it runs, but not that it asks.
+ * is said in it. And of one that works for another in the same workspace Paseo tells that it runs, but not that it asks. `pasts` is what was known of
+ * their times, and is kept up to date.
  */
-export function withTalks(space: Told, talks: readonly Talk[]): Space {
+export function withTalks(space: Told, talks: readonly Talk[], pasts = new Map<string, Past>()): Space {
   const title = space.asker && !space.named ? [...talks].sort((a, b) => a.since < b.since ? -1 : 1).find(({ title }) => title)?.title : undefined, own = { title: title ?? space.title, asker: talks.some(({ by }) => !by) ? null : space.asker, state: talks.some(({ state }) => state === "needs_input") ? "needs_input" as const : space.state };
-  return own.title === space.title && own.asker === space.asker && own.state === space.state ? space : talkedOf(space, own);
+  const past = pastOf({ asked: space.used, began: space.began, ended: Math.max(0, ...talks.map(({ ended }) => Date.parse(ended) || 0)), busy: isBusy(space.state), open: talks.some(({ ended }) => !ended) }, pasts.get(space.key)), { used } = past;
+  pasts.set(space.key, past);
+  return own.title === space.title && own.asker === space.asker && own.state === space.state && used === space.used ? space : talkedOf(space, { ...own, used });
 }
 /** What an AI runs inside of the conversations, by their PC and id. */
 type Inside = ReadonlyMap<string, readonly Subagent[]>;
@@ -47,10 +62,10 @@ const NAMELESS = t("Subagent");
 /** What works for a conversation in the workspace of that: others that it had begun there, and what its AI runs by itself. */
 export function jobsOf(talks: readonly Talk[], inside: Inside): Job[] {
   const known = new Map(talks.map(talk => [talk.ref.key, talk]));
-  return talks.flatMap(({ ref, at, title, since, by, state }): Job[] => [
-    ...by && known.get(by)?.at.key === at.key ? [{ key: ref.key, host: ref.hostId, title: title || NAMELESS, state, used: Date.parse(since) || 0, at, agent: ref }] : [],
-    ...(inside.get(insideKey(ref.hostId, ref.id)) ?? []).map(({ id, title, description, status, createdAt }): Job => ({ key: ref.key + "/" + id, host: ref.hostId, title: description || title || NAMELESS,
-      state: status === "running" ? "running" : status === "failed" ? "failed" : "done", used: Date.parse(createdAt) || 0, at, agent: ref, inside: id })),
+  return talks.flatMap(({ ref, at, title, since, ended, by, state }): Job[] => [
+    ...by && known.get(by)?.at.key === at.key ? [{ key: ref.key, host: ref.hostId, title: title || NAMELESS, state, used: Date.parse(ended || since) || 0, at, agent: ref }] : [],
+    ...(inside.get(insideKey(ref.hostId, ref.id)) ?? []).map(({ id, title, description, status, createdAt, updatedAt }): Job => ({ key: ref.key + "/" + id, host: ref.hostId, title: description || title || NAMELESS,
+      state: status === "running" ? "running" : status === "failed" ? "failed" : "done", used: Date.parse(status === "running" ? createdAt : updatedAt ?? createdAt) || 0, at, agent: ref, inside: id })),
   ]);
 }
 export const projectOf = ({ ref, hostId, displayName }: PluginProjectSnapshot): Project | null => ref?.key ? { key: ref.key, ref, host: hostId ?? ref.hostId, name: displayName ?? "" } : null;
@@ -136,11 +151,12 @@ export interface Board { pcs: Pc[]; spaces: Space[]; projects: Project[]; /** Wh
  * with it, and this draws again only when something of that has changed.
  */
 export function useBoard(): Board {
-  const told = app.useWorkspaces({ where: ({ background }) => !background, groupBy: one => written(spaceOf, one) }), known = useOpened<Told>(told), talks = useOpened<Talk>(app.useAgents({ where: ({ background }) => !background, groupBy: one => written(talkOf, one) }));
-  const spaces = useMemo(() => {
+  const told = app.useWorkspaces({ where: ({ background }) => !background, groupBy: one => written(spaceOf, one) }), known = useOpened<Told>(told), said = useOpened<Talk>(app.useAgents({ where: ({ background }) => !background, groupBy: one => written(talkOf, one) }));
+  const ends = useRef(new Map<string, End>()), talks = useMemo(() => said.map(talk => unlooked(talk, ends.current)), [said]);
+  const pasts = useRef(new Map<string, Past>()), spaces = useMemo(() => {
     const at = new Map<string, Talk[]>();
     for (const talk of talks) at.get(talk.at.key)?.push(talk) ?? at.set(talk.at.key, [talk]);
-    return known.map(space => withTalks(space, at.get(space.key) ?? []));
+    return known.map(space => withTalks(space, at.get(space.key) ?? [], pasts.current));
   }, [known, talks]);
   // None of them can be read: that is no empty list. Paseo then says so in our place, with the way to its own.
   if (told.length && !spaces.length) throw Error(t("Couldn't load workspaces from this Paseo"));
@@ -205,10 +221,10 @@ export function useHands() {
         if (answer.status === "blocked" && !lost.length) throw Error(t("Paseo couldn't remove the project."));
         return [...new Set(lost)];
       },
-      /** What its PC says of it now: its state, and when somebody last wrote in it. */
+      /** What its PC says of it now: its state, when somebody last wrote in it, and how many schedules are to wake it. */
       async ask(space: Space) {
         const now = await of(space).refresh();
-        return now && { state: now.status, used: Date.parse(now.lastUserMessageAt ?? "") || 0 };
+        return now && { state: now.status, used: Date.parse(now.lastUserMessageAt ?? "") || 0, waking: now.heartbeatCount ?? 0 };
       },
     };
   }, [paseo]);

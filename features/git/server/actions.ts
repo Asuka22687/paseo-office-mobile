@@ -272,24 +272,37 @@ async function mayConflict(root: string, work: Promise<unknown>): Promise<number
   return 0;
 }
 
-async function pull(root: string, step: Step): Promise<GitResult> {
+async function pull(root: string, step: Step, alsoPush: boolean): Promise<GitResult> {
   const { branch, remote, merge } = await remoteOf(root);
   if (!branch) throw Error(t("Can't pull while viewing a detached commit. Switch to a branch first."));
   // Another remote may be gone for good.
   await fetch(root, step, remote);
   if (!merge) throw Error(t("This branch isn't on the remote yet. Push to connect it."));
   step.progress(t("Merging"));
-  const { hash: before } = await spot(root);
+  const { hash: before, branch: now } = await spot(root);
+  // An agent may have gone elsewhere while that was fetched, and this would come into its branch.
+  if (now !== "refs/heads/" + branch) throw Error(t("The branch changed while pulling. Try again."));
   // Also what they changed since: a file no longer followed here comes back then.
   if (before) await guard(root, ["diff", ...LETTERS, "HEAD...@{upstream}", "--"], { fresh: /[^D]/, whole: true });
   else await guardMove(root, "@{upstream}", true);
   const count = await mayConflict(root, git(root, ["merge", "--no-edit", "--no-stat", "@{upstream}"]));
   if (count) return { message: conflictMessage(count) };
   const after = await spot(root);
+  const undo = () => before && before !== after.hash && after.branch === "refs/heads/" + branch
+    ? { undo: undoMove(root, before, after, t("Reverted to before pull")) } : {};
+  if (alsoPush) {
+    try {
+      if (after.branch !== "refs/heads/" + branch) throw Error(t("The branch changed meanwhile."));
+      step.progress(t("Pushing"));
+      await push(root, step);
+      return { message: t("Synced") };
+    } catch (error) {
+      return { failed: true, message: t("Pulled, but couldn't push. {0}", (error as Error).message), ...undo() };
+    }
+  }
   if (before === after.hash) return { message: t("Already up to date##2") };
   const added = before ? await lookText(root, ["rev-list", "--count", `${before}..@{upstream}`]) : "";
-  return { message: added ? t("Pulled {0} {0|commit|commits}", added) : t("Pulled"),
-    ...(before ? { undo: undoMove(root, before, after, t("Reverted to before pull")) } : {}) };
+  return { message: added ? t("Pulled {0} {0|commit|commits}", added) : t("Pulled"), ...undo() };
 }
 
 /** As the message was written: git's settings for an editor may have it leave out lines. */
@@ -653,7 +666,7 @@ async function perform(folder: string, action: GitAction, step: Step, carry?: bo
   const { root, dir } = repository;
   remember(root, true);
   // Putting changes aside would take the merge along, and git forgets what was being merged.
-  if ((carry || /^(?:checkout|branch|pull|revert|reset|uncommit)$/.test(action.type)) && await doingIn(dir)) throw Error(t("Finish or abort the merge in progress first."));
+  if ((carry || /^(?:checkout|branch|pull|sync|revert|reset|uncommit)$/.test(action.type)) && await doingIn(dir)) throw Error(t("Finish or abort the merge in progress first."));
   const run = async (): Promise<GitResult> => {
     switch (action.type) {
       case "stage": await gitOn(root, ["add", "-A"], action.paths); return { message: "" };
@@ -661,7 +674,7 @@ async function perform(folder: string, action: GitAction, step: Step, carry?: bo
       case "discard": return discard(root, dir, action.paths);
       case "commit": return commit(root, dir, action, step);
       case "push": return push(root, step, action.replace);
-      case "pull": return pull(root, step);
+      case "pull": case "sync": return pull(root, step, action.type === "sync");
       case "fetch": return fetchAll(root, step);
       case "checkout": return checkout(root, action);
       case "branch": {

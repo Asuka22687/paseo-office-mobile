@@ -57,10 +57,14 @@ const Doings = ({ doing, colors, compact }: { doing: Doing[]; colors: NativeColo
 </View>;
 
 const HEADS = { wants: "BellDot", busy: "Activity", pinned: "Pin", none: "MessageSquare", empty: "FolderPlus", project: "Folder" };
+/** Over the cards of a day: only the word, as it is no thing that could be opened or pulled elsewhere. */
+export const DayHead = ({ look: { colors, compact }, title }: { look: Look; title: string }) => <Text accessibilityRole="header" numberOfLines={1}
+  style={{ fontSize: type(colors.theme, compact).small, fontWeight: "600", color: colors.foregroundMuted, paddingHorizontal: compact ? 14 : 10, paddingTop: compact ? 6 : 4, paddingBottom: compact ? 6 : 4 }}>{title}</Text>;
 /** The head of a block: pressing it folds it, and held it can be pulled elsewhere. `where` names its PC. */
 export function SectionHead({ look, section, folded, last, where, lost, onFold, onHold, onMenu, onNew }: {
   look: Look; section: Section; folded: boolean; last: boolean; where?: string; lost?: boolean; onFold?(): void; onHold?(event: GestureResponderEvent): void; onMenu?(event: GestureResponderEvent): void; onNew?(event: GestureResponderEvent): void;
 }) {
+  if (section.kind === "day") return <DayHead look={look} title={section.title} />;
   const { colors, compact } = look, size = type(colors.theme, compact), { kind, title, projects: [project], projects, spaces, doing } = section, count = kind === "empty" ? projects.length : spaces.length;
   return <View {...onMenu && menuProps(onMenu)} style={{ justifyContent: "center" }}>
     <BlockRow card {...{ colors, compact, last }} first accessibilityLabel={[title, lost ? t("{0} offline##2", where) : where, (folded || kind === "busy" || kind === "wants") && t("{0} {0|item|items}", count), ...folded && kind !== "busy" ? doing.map(state => STATES[state]) : []].filter(Boolean).join(", ")} accessibilityRole={onFold ? "button" : "header"} aria-expanded={onFold && !folded} disabled={!onFold && !onHold} onPress={onFold} onLongPress={onHold}>

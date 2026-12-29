@@ -156,7 +156,7 @@ export const ko: Record<string, string> = {
   "Lock": "잠금",
   "Restart remote PC": "원격 컴퓨터 재부팅",
   "Restart": "재부팅",
-  "Unsaved work will be lost. Sign in on the PC to reconnect.": "저장하지 않은 작업은 사라집니다. PC에 로그인해야 다시 연결됩니다.",
+  "Unsaved work will be lost and running agents will stop. Sign in on the PC to reconnect.": "저장하지 않은 작업은 사라지고 돌고 있는 AI도 멈춥니다. PC에 로그인해야 다시 연결됩니다.",
   "Black screen": "블랙 스크린 표시",
   "Hides the screen and blocks local input.": "PC 앞에서 보거나 만질 수 없게 합니다.",
   "Control admin prompts & lock screen": "관리자 창·잠금 화면도 조작",
