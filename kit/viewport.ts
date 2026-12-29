@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Animated, type GestureResponderEvent, PanResponder, type PanResponderGestureState, type View } from "react-native";
 import { createFling } from "./fling";
-import { isWeb } from "./os";
-import { type DomScroller, enableDomScroll, onZoomWheel } from "./web";
+import { isDesk, isWeb } from "./os";
+import { type DomScroller, enableDomScroll, onZoomWheel, type Wheel, wheelZoom } from "./web";
 
 interface Options {
   viewport: { width: number; height: number } | null;
@@ -16,6 +16,8 @@ interface Options {
 }
 
 export const TOUCH_SLOP = 8;
+/** How far one line of a mouse wheel goes. */
+const WHEEL_LINE = 40;
 type Touches = ArrayLike<{ pageX: number; pageY: number }>;
 
 export interface PanHooks {
@@ -86,6 +88,7 @@ function createMotion(options: RefObject<Options>, root: RefObject<View | null>)
       x.removeListener(idX);
       y.removeListener(idY);
       fling.stop();
+      clearTimeout(wheelTimer);
     };
   }
 
@@ -158,19 +161,20 @@ function createMotion(options: RefObject<Options>, root: RefObject<View | null>)
     resize(span / preview.distance);
   }
 
+  function zoomWheel(factor: number, pageX: number, pageY: number) {
+    if (!preview) {
+      measure();
+      begin(pageX, pageY, 0);
+    }
+    if (!preview || preview.distance) return;
+    resize(preview.ratio * factor);
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(commitPreview, 180);
+  }
   function listenWeb(node: View | null) {
     scroller = enableDomScroll(node, (x, y) => applyScroll(x, y, "dom"));
     scroller?.scrollTo(scroll.x, scroll.y);
-    const stopWheel = onZoomWheel(root.current, (factor, pageX, pageY) => {
-      if (!preview) {
-        measure();
-        begin(pageX, pageY, 0);
-      }
-      if (!preview || preview.distance) return;
-      resize(preview.ratio * factor);
-      clearTimeout(wheelTimer);
-      wheelTimer = setTimeout(commitPreview, 180);
-    });
+    const stopWheel = onZoomWheel(root.current, zoomWheel);
     return () => {
       clearTimeout(wheelTimer);
       stopWheel();
@@ -207,22 +211,33 @@ function createMotion(options: RefObject<Options>, root: RefObject<View | null>)
       endTouch();
     },
     onTouchCancel: endTouch,
+  } : isDesk ? {
+    // Without a browser nothing scrolls by itself.
+    onWheel(event: { nativeEvent: Wheel; preventDefault(): void }) {
+      const { deltaX, deltaY, deltaMode, ctrlKey, pageX, pageY } = event.nativeEvent, step = deltaMode ? WHEEL_LINE : 1;
+      event.preventDefault();
+      if (ctrlKey) return zoomWheel(wheelZoom(deltaY * step), pageX, pageY);
+      fling.stop();
+      applyScroll(scroll.x + deltaX * step, scroll.y + deltaY * step, "pan");
+    },
   } : {};
   /** Native pan/pinch/fling/tap responder shared by full-surface viewers, with optional hooks for mouse & range selection. */
   function panResponder(hooks: PanHooks) {
+    // The app without a browser has a mouse as well, which picks where there is something to pick, and moves the page elsewhere.
+    const mouse = isWeb || isDesk && !!hooks.allowWebStart;
     let mode: "idle" | "web" | "pending" | "pan" | "custom" | "pinch" = "idle", sx = 0, sy = 0, caught = false;
     const claim = () => mode === "pending" && (mode = "custom", true);
     const regrip = ({ nativeEvent: { touches } }: GestureResponderEvent) => { if (mode === "pinch" && touches.length >= 2) movePinch(touches, true); };
     return Object.assign(PanResponder.create({
-      onStartShouldSetPanResponder: () => !isWeb || !!hooks.allowWebStart?.(),
-      onMoveShouldSetPanResponder: () => !isWeb,
+      onStartShouldSetPanResponder: () => !mouse || !!hooks.allowWebStart?.(),
+      onMoveShouldSetPanResponder: () => !mouse,
       onPanResponderTerminationRequest: () => false,
       onPanResponderStart: regrip,
       onPanResponderEnd: regrip,
       onPanResponderGrant: (event, state) => {
         measure();
         hooks.onCancel?.();
-        if (isWeb) { mode = hooks.onWebGrant?.(state) ? "web" : "idle"; return; }
+        if (mouse) { mode = hooks.onWebGrant?.(state) ? "web" : "idle"; return; }
         caught = fling.stop();
         if (event.nativeEvent.touches.length >= 2) { mode = "pinch"; beginPinch(event.nativeEvent.touches); return; }
         mode = "pending";
@@ -230,7 +245,7 @@ function createMotion(options: RefObject<Options>, root: RefObject<View | null>)
       },
       onPanResponderMove: (event, state) => {
         if (mode === "web") return void hooks.onWebMove?.(state);
-        if (isWeb) return;
+        if (mouse) return;
         const touches = event.nativeEvent.touches;
         if (touches.length >= 2) {
           if (mode !== "pinch") { hooks.onCancel?.(); mode = "pinch"; beginPinch(touches); }

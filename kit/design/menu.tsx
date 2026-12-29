@@ -7,7 +7,7 @@ import { type MenuItem, type MenuState, type Pressed, under } from "./menu-state
 import { type NativeColors, nativeColors } from "./native";
 import { Count, Dots, ink, line, type, veil } from "./look";
 import { Pressable } from "./press";
-import { isWeb } from "../os";
+import { isDesk, isWeb } from "../os";
 import { belowFocus, webStyle } from "../web";
 import { t } from "../../core/shared/words";
 
@@ -42,7 +42,7 @@ export function ContextMenu({ menu, compact, colors, onClose }: { menu: MenuStat
   return <Drop theme={theme} compact={false} name={menu.title} at={!keyed && menu.box || point} keyed={keyed} close={onClose}>
     {groups.map((group, index) => <Fragment key={index}>
       {index > 0 && <View style={{ height: 1, marginVertical: 4, marginHorizontal: 8, backgroundColor: colors.borderAccent }} />}
-      {group.map(item => <Pressable key={item.id} {...press(item)} {...!item.disabled && FOLLOW} style={state => ({ ...line, gap: 8, minHeight: 28, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, ...faded(item),
+      {group.map(item => <Pressable key={item.id} {...press(item)} {...!item.disabled && FOLLOW} {...isDesk && !item.disabled && { hoverStyle: { backgroundColor: veil(colors.foreground, 0.08) } }} style={state => ({ ...line, gap: 8, minHeight: 28, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, ...faded(item),
         backgroundColor: state.pressed || (state as { focused?: boolean }).focused ? veil(colors.foreground, 0.08) : "transparent", ...webStyle({ outlineStyle: "none" }) })}>
         <View style={{ width: 16, alignItems: "center" }}><Icon name={item.icon} size={14} color={tint(item)} /></View>
         <Text numberOfLines={1} ellipsizeMode="middle" style={{ flex: 1, fontSize: size.text, color: item.danger ? colors.statusDanger : colors.foreground }}>{item.label}</Text>

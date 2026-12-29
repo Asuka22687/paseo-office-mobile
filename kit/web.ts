@@ -1,6 +1,6 @@
 import type { TextStyle, ViewStyle } from "react-native";
 import { t } from "../core/shared/words";
-import { hasMouse, isWeb } from "./os";
+import { hasMouse, isDesk, isWeb } from "./os";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 declare const localStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void } | undefined;
@@ -235,9 +235,9 @@ export function bindOneLine(ref: unknown, lineHeight: number): () => void {
 }
 
 const tips = new Map<string, { ref(view: unknown): void }>();
-/** What a button without words says when the pointer rests on it. Web only. */
-export function tip(label: string) {
-  if (!isWeb) return;
+/** What a button without words says when the pointer rests on it: in a browser the element's title, in the app without one a prop of its Views. */
+export function tip(label: string): { ref?(view: unknown): void } | undefined {
+  if (!isWeb) return isDesk ? { tooltip: label } as object : undefined;
   if (!tips.has(label)) tips.set(label, { ref: view => { asNode(view)?.setAttribute("title", label); } });
   return tips.get(label);
 }
@@ -377,6 +377,11 @@ export function enableDomScroll(
   };
 }
 
+/** What a wheel says, here and in the app without a browser. `deltaMode` is not 0 where it counts lines. */
+export interface Wheel { deltaX: number; deltaY: number; deltaMode: number; ctrlKey: boolean; pageX: number; pageY: number }
+/** How much larger a turn of the wheel makes what is under it. */
+export const wheelZoom = (deltaY: number) => Math.exp(-deltaY / 300);
+
 /**
  * Ctrl+wheel and trackpad pinch over an element, which browsers report as a wheel event with
  * Ctrl held. Calls back with the zoom factor and the pointer's page position. Web only.
@@ -387,7 +392,7 @@ export function onZoomWheel(ref: unknown, onZoom: (factor: number, pageX: number
   const listener = (event: DomEvent & { deltaY?: number; pageX?: number; pageY?: number }) => {
     if (!event.ctrlKey) return;
     event.preventDefault();
-    onZoom(Math.exp(-(event.deltaY ?? 0) / 300), event.pageX ?? 0, event.pageY ?? 0);
+    onZoom(wheelZoom(event.deltaY ?? 0), event.pageX ?? 0, event.pageY ?? 0);
   };
   return hear(node, { wheel: listener }, { passive: false });
 }

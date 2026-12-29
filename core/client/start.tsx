@@ -9,7 +9,7 @@ import { addFarScreen, lendPc } from "../../kit/pcs";
 import { legible } from "../../kit/design/tokens";
 import { registerFileViewers } from "../../kit/viewer/for-file";
 import { addViewers } from "../../kit/viewer/registry";
-import { isWeb } from "../../kit/os";
+import { hasMouse } from "../../kit/os";
 import { arrangeExplorer } from "./default-tab";
 import type { ClientFeature } from "./feature";
 import { PageButton } from "./page-button";
@@ -52,7 +52,7 @@ export function start(client: PluginClientContext, list: ClientFeature[]) {
     onSelect: ({ openSettings }) => openSettings("features"),
   });
   // On a computer the bar above a page keeps its buttons and says nothing: a zero-width space, as Paseo refuses an empty title. On the phone the whole bar goes, and has its words where it stays.
-  const pages = list.filter(({ page }) => page), title = isWeb ? "\u200b" : pages.map(({ page }) => page!.title).join(" / ");
+  const pages = list.filter(({ page }) => page), title = hasMouse ? "\u200b" : pages.map(({ page }) => page!.title).join(" / ");
   const [FirstView] = list.filter(({ sidebarView }) => sidebarView).map(feature => addSidebarView(client, feature));
   // A function each, not a loop: the phone has one variable for all rounds of a loop, and every button became the last one's.
   pages.forEach((feature, index) => {

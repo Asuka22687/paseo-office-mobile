@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Animated, type LayoutChangeEvent, StatusBar, View } from "react-native";
 import { useAndroidBack } from "../back";
 import { useEscape } from "../escape";
+import { isDesk } from "../os";
 import { FILL, Layer } from "./layer";
 import { type Box, contextMenuProps } from "./menu-state";
 import { glide } from "./motion";
@@ -28,7 +29,9 @@ function useOpen(close: () => void) {
 
 interface DropProps { theme: PluginTheme; /** What it is the menu of, for who hears it. */ name: string; /** The button that was pressed for it, or the point under the pointer. */ at: Box; close(): void; children: ReactNode }
 /** What a menu is in. On a phone it lies over its button, beside a pointer it hangs below. One longer than there is room for scrolls. */
-export const Drop = ({ compact, keyed = false, ...props }: DropProps & { compact: boolean; /** A key opened it. */ keyed?: boolean }) => compact ? <Over {...props} /> : <Below {...props} keyed={keyed} />;
+export const Drop = ({ compact, keyed = false, ...props }: DropProps & { compact: boolean; /** A key opened it. */ keyed?: boolean }) => compact ? <Over {...props} />
+  // Where there is no page to hear a press outside of the panel, it lies over the whole window.
+  : isDesk ? <Layer name={t("Close menu")} close={props.close}><Below {...props} keyed={keyed} /></Layer> : <Below {...props} keyed={keyed} />;
 
 /** As One UI has it: over all of the pill that the button is in, at the same side, with nothing dimmed behind it. What stands in it must not ask for more than its words take: no `flex: 1`. */
 function Over({ theme, name, at, close, children }: DropProps) {
