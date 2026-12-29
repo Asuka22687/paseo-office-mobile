@@ -1,6 +1,7 @@
 import { Icon } from "../../../host/ui";
 import { useEffect, useState } from "react";
-import { Animated, Platform, StyleSheet, View, type ViewStyle } from "react-native";
+import { Animated, StyleSheet, View, type ViewStyle } from "react-native";
+import { isWeb } from "../../../kit/os";
 import type { NativeColors } from "../../../kit/design/native";
 import { corner, MARKS } from "../../../kit/design/look";
 import type { SpaceState } from "./model";
@@ -32,7 +33,7 @@ function PhoneArc({ color }: { color: string }) {
   }, [own]);
   return <Animated.View style={[ring, { borderColor: "transparent", borderTopColor: color, opacity: 0.9, transform: [{ rotate: own.value.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }]} />;
 }
-const Arc = Platform.OS === "web" ? WebArc : PhoneArc;
+const Arc = isWeb ? WebArc : PhoneArc;
 
 /** Drawn as they are in Paseo, where no icon of a name is quite the same. */
 const pictures = new Map<string, { svg: string }>();

@@ -1,10 +1,11 @@
 import type { PluginTheme } from "../../host/contract";
 import { Icon } from "../../host/ui";
 import { type ReactNode, useRef, useState } from "react";
-import { Animated, type GestureResponderEvent, PanResponder, Platform, Text, View, type ViewStyle } from "react-native";
+import { Animated, type GestureResponderEvent, PanResponder, Text, View, type ViewStyle } from "react-native";
 import { PILL } from "./menu-state";
 import { glide } from "./motion";
 import { feel, Pressable, type PressProps } from "./press";
+import { hasMouse, isWeb } from "../os";
 import { keepsFocus } from "../web";
 import { type Base, blockColors, blockOf, type Colors, corner, ground, HEAD, hoveredOf, ink, lifted, line, motion, raised, REACH, ROW, rowCorners, type Tone, toneOf, TOUCH, type, veil } from "./tokens";
 import { t } from "../../core/shared/words";
@@ -14,7 +15,7 @@ import { t } from "../../core/shared/words";
 export * from "./tokens";
 
 /** Around a button of its size: `REACH`. A phone held sideways has the smaller ones of a PC, and still only a finger. */
-const FINGER = Platform.OS === "web" ? undefined : { top: 9, bottom: 9, left: 2, right: 2 };
+const FINGER = hasMouse ? undefined : { top: 9, bottom: 9, left: 2, right: 2 };
 export const reachOf = (compact: boolean) => compact ? REACH : FINGER;
 
 type RowPress = Omit<PressProps, "children" | "style">;
@@ -299,6 +300,6 @@ export function SwipeRow({ theme, right, left, disabled, style, children }: { th
       <View style={{ transform: [{ scale: far ? motion.far : 1 }] }}><Icon name={under.icon} size={20} color="#ffffff" /></View>
       <Text style={{ color: "#ffffff", fontSize: type(theme).text, fontWeight: "600" }}>{under.label}</Text>
     </View>}
-    <Animated.View {...pan.panHandlers} style={[{ flexGrow: 1, backgroundColor: blockColors(theme.colors).rest, transform: [{ translateX: x }] }, Platform.OS === "web" && { touchAction: "pan-y" } as object]}>{children}</Animated.View>
+    <Animated.View {...pan.panHandlers} style={[{ flexGrow: 1, backgroundColor: blockColors(theme.colors).rest, transform: [{ translateX: x }] }, isWeb && { touchAction: "pan-y" } as object]}>{children}</Animated.View>
   </View>;
 }

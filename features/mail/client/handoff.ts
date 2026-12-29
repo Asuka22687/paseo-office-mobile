@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
+import { hasMouse } from "../../../kit/os";
 import type { RpcInput, RpcOutput } from "../../../host/contract";
 import { joinRecipients, type mailAwayRpc, type mailGetRpc, splitRecipients, untouched } from "../shared";
 import type { ComposeTarget, Draft } from "./compose";
@@ -65,7 +66,7 @@ export function goOn(host: string, id: string) {
 export const told = new Set<string>();
 /** Tells the PC what is being written when the app of a phone leaves the screen, as the phone may end it there, and when it is back. */
 export function tellAway(tell: (form: RpcInput<typeof mailAwayRpc>) => Promise<unknown>) {
-  if (Platform.OS === "web") return;
+  if (hasMouse) return;
   const say = (form: RpcInput<typeof mailAwayRpc>) => { tell(form).catch(() => undefined); };
   const watch = AppState.addEventListener("change", state => {
     if (state === "active") for (const request of told) say({ request });

@@ -7,7 +7,8 @@ import { type MenuItem, type MenuState, type Pressed, under } from "./menu-state
 import { type NativeColors, nativeColors } from "./native";
 import { Count, Dots, ink, line, type, veil } from "./look";
 import { Pressable } from "./press";
-import { belowFocus, isWeb, webStyle } from "../web";
+import { isWeb } from "../os";
+import { belowFocus, webStyle } from "../web";
 import { t } from "../../core/shared/words";
 
 /** The line under the pointer is the one the keys are at. Chrome tells of a pointer that rests where the menu opens, so only one that moves counts. */

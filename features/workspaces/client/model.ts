@@ -20,6 +20,10 @@ export interface Line {
   key: string; host: string; title: string; state: SpaceState;
   /** When something was last done in it (`Past`), or when it was made. 0 where an old PC does not say. */
   used: number;
+  /** The usage limit has stopped it, and then it goes on by itself. */
+  resumes?: number;
+  /** How many messages wait there for that. */
+  unsent?: number;
 }
 /**
  * One that works for another in the workspace `at` and has none of its own: a conversation there, or with `inside` what the AI of that

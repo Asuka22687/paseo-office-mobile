@@ -4,7 +4,7 @@ import { type ComponentType, createContext, type ReactNode, useContext, useLayou
 import { legible } from "./design/tokens";
 import { Shown } from "./inside/shown";
 import { SwipeLock } from "./inside/swipe-guard";
-import { isWeb } from "./web";
+import { isWeb } from "./os";
 
 const Front = createContext(true);
 /** Whether the user sees this. Paseo keeps the screens, workspaces and tabs left behind mounted: those ask for nothing, show no window and leave Android's back button alone. */

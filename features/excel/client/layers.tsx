@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from "react";
 import { Icon } from "../../../host/ui";
-import { PanResponder, Platform, Text, type TextStyle, View, type ViewStyle } from "react-native";
+import { PanResponder, Text, type TextStyle, View, type ViewStyle } from "react-native";
+import { isWeb } from "../../../kit/os";
 import { type CellStyle, columnName, Holds, letterWidth, LOOK_STEP, type SheetInfo } from "../shared";
 import { nearby } from "./looks";
 import { DrawingLayer, type ImageSource } from "./drawings";
@@ -10,7 +11,6 @@ import {
 } from "./model";
 import { corner } from "../../../kit/design/tokens";
 
-const isWeb = Platform.OS === "web";
 
 export interface Hit {
   r: number;

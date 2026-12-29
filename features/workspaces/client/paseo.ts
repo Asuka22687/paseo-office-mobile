@@ -6,6 +6,7 @@ import { pcOf } from "../../../kit/pcs";
 import { isBusy, type Job, type Past, pastOf, type Pc, type Project, type Space, type SpaceState, variant } from "./model";
 import { routerNear } from "../../../kit/inside/router";
 import { placeOf } from "../../../kit/inside/tree";
+import { limitIn } from "../../../core/shared/limit";
 import { t } from "../../../core/shared/words";
 
 // The one file of this list that knows Paseo. All others are given `Board`, `Hands` and `Doors` in our own words, so that a Paseo which
@@ -25,12 +26,13 @@ export function spaceOf({ ref, hostId, project, projectDisplayName, name, title,
 /** `named` is false where it has only the name of its folder. `used` is when the user last wrote there, and `began` when it went to work, while it is. */
 interface Told extends Space { named: boolean; began: number }
 /** A conversation in the workspace `at`. `by` is the one that had it begun, and hears of it. While it is at work it has not `ended`: Paseo tells of each word then. */
-interface Talk { ref: AgentRef; at: WorkspaceRef; title: string; since: string; ended: string; unread: boolean; by: string | null; state: SpaceState }
+interface Talk { ref: AgentRef; at: WorkspaceRef; title: string; since: string; ended: string; unread: boolean; by: string | null; state: SpaceState; resumes?: number; unsent?: number }
 export function talkOf(one: PluginAgentSnapshot): Talk | null {
   if (!one.workspace?.key || !one.ref?.key) return null;
   const { ref, workspace: at, title, createdAt, lastActivityAt, requiresAttention, parentAgent, status, pendingPermissions, backgroundWork } = one;
-  const state = pendingPermissions.length ? "needs_input" : status === "error" ? "failed" : status === "running" || status === "initializing" ? "running" : backgroundWork?.count ? "waiting" : "done";
-  return { ref, at, title: title ?? "", since: createdAt ?? "", ended: isBusy(state) ? "" : lastActivityAt ?? "", unread: !!requiresAttention, by: parentAgent?.key ?? null, state };
+  const limit = status === "error" ? limitIn(one.metadata) : undefined, resumes = limit?.at && limit.at > Date.now() ? limit.at : undefined;
+  const state = pendingPermissions.length ? "needs_input" : resumes ? "waiting" : status === "error" ? "failed" : status === "running" || status === "initializing" ? "running" : backgroundWork?.count ? "waiting" : "done";
+  return { ref, at, title: title ?? "", since: createdAt ?? "", ended: isBusy(state) ? "" : lastActivityAt ?? "", unread: !!requiresAttention, by: parentAgent?.key ?? null, state, ...resumes && { resumes, unsent: limit!.said } };
 }
 /** What a PC last said of the end of a conversation, and what it is. */
 interface End { told: string; ended: string; unread: boolean }
@@ -43,17 +45,19 @@ export function unlooked(talk: Talk, ends: Map<string, End>): Talk {
   ends.set(key, { told, ended, unread });
   return ended === told ? talk : { ...talk, ended };
 }
-const talkedOf = variant<"title" | "asker" | "state" | "used">();
+const talkedOf = variant<"title" | "asker" | "state" | "used" | "resumes" | "unsent">();
 /**
  * What only the conversations in a workspace tell. One that an AI had made has its name there, and was handed to the user where nobody else hears of what
  * is said in it. And of one that works for another in the same workspace Paseo tells that it runs, but not that it asks. `pasts` is what was known of
  * their times, and is kept up to date.
  */
 export function withTalks(space: Told, talks: readonly Talk[], pasts = new Map<string, Past>()): Space {
-  const title = space.asker && !space.named ? [...talks].sort((a, b) => a.since < b.since ? -1 : 1).find(({ title }) => title)?.title : undefined, own = { title: title ?? space.title, asker: talks.some(({ by }) => !by) ? null : space.asker, state: talks.some(({ state }) => state === "needs_input") ? "needs_input" as const : space.state };
+  // Paseo counts one that the limit has stopped as failed. It goes on by itself, unless there is something else to see.
+  const stopped = isBusy(space.state) ? undefined : talks.filter(({ resumes }) => resumes).sort((a, b) => a.resumes! - b.resumes!)[0], alone = stopped && !talks.some(({ unread, resumes }) => unread && !resumes) ? stopped : undefined;
+  const title = space.asker && !space.named ? [...talks].sort((a, b) => a.since < b.since ? -1 : 1).find(({ title }) => title)?.title : undefined, own = { title: title ?? space.title, asker: talks.some(({ by }) => !by) ? null : space.asker, state: talks.some(({ state }) => state === "needs_input") ? "needs_input" as const : alone ? "waiting" as const : space.state };
   const past = pastOf({ asked: space.used, began: space.began, ended: Math.max(0, ...talks.map(({ ended }) => Date.parse(ended) || 0)), busy: isBusy(space.state), open: talks.some(({ ended }) => !ended) }, pasts.get(space.key)), { used } = past;
   pasts.set(space.key, past);
-  return own.title === space.title && own.asker === space.asker && own.state === space.state && used === space.used ? space : talkedOf(space, { ...own, used });
+  return own.title === space.title && own.asker === space.asker && own.state === space.state && used === space.used && !alone ? space : talkedOf(space, { ...own, used, resumes: alone?.resumes, unsent: alone?.unsent });
 }
 /** What an AI runs inside of the conversations, by their PC and id. */
 type Inside = ReadonlyMap<string, readonly Subagent[]>;

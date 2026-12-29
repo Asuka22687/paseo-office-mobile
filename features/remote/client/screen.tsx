@@ -1,7 +1,9 @@
 import { useRpc, useSettings, useSubscription } from "../../../host/client";
-import { copyText, HtmlFrame, type HtmlFrameHandle, TextInput, useToast } from "../../../host/ui";
+import { copyText, type HtmlFrameHandle, TextInput, useToast } from "../../../host/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
+import { Page } from "../../../kit/page";
+import { isWeb } from "../../../kit/os";
 import { NAMED, type Quality, QUALITIES, remoteAdminRpc, remoteAliveRpc, remoteBlankRpc, remoteClipboardRpc, remoteEndRpc, remoteFileRpc, remoteOpenRpc, remotePowerRpc, remoteRelaySubscription, remoteRestRpc, remoteSendRpc, remoteShowRpc, remoteView, remoteWakeRpc } from "../shared";
 import { useAndroidBack } from "../../../kit/back";
 import type { PageProps } from "../../../kit/pages";
@@ -130,7 +132,7 @@ export function RemoteScreen({ hidden, theme, host, layout, leave, params: { con
   const [typing, setTyping] = useState(false), [ownField, setOwnField] = useState(false), [draft, setDraft] = useState("");
   useEffect(() => {
     if (!typing) return setOwnField(false);
-    if (Platform.OS === "web") return;
+    if (isWeb) return;
     // Where the keyboard does not open for a page, a field of the app itself opens it.
     const timer = setTimeout(() => { if (top.current === null) setOwnField(true); }, KEYBOARD_MS);
     return () => clearTimeout(timer);
@@ -146,7 +148,7 @@ export function RemoteScreen({ hidden, theme, host, layout, leave, params: { con
   }
 
   return <View ref={box} onLayout={measure} style={{ flex: 1, paddingBottom: covered, backgroundColor: colors.surface0 }}>
-    <HtmlFrame ref={frame} html={html} fill scrollEnabled={false} onMessage={message}
+    <Page ref={frame} html={html} fill scrollEnabled={false} onMessage={message}
       onError={event => toast.error(t("Remote screen error: {0}", event.message))} />
     {relay ? <Relay key={relay.id} {...relay} tell={tell} /> : null}
     {question && !hidden ? <AskRemote key={question.id} theme={theme} compact={layout.compact} question={question} answer={answer} /> : null}

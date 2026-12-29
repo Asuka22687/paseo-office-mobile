@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { hasMouse } from "../../../kit/os";
 import { useRpc } from "../../../host/client";
 import { withRetry } from "../../../kit/rpc-retry";
 import { useSettled } from "../../../kit/use-settled";
@@ -8,13 +8,12 @@ import { BLOCK_ROWS, type SheetData } from "./model";
 import type { Book, Sheets } from "./sheets";
 import { t } from "../../../core/shared/words";
 
-const isWeb = Platform.OS === "web";
 /**
  * Rows read in the background after opening a sheet; larger sheets load the rest as they scroll.
  * Fewer on phones, where every row comes over the relay and counts against mobile data.
  */
-const PRELOAD_ROWS = isWeb ? 10_000 : 3_000;
-const PRELOAD_CELLS = isWeb ? 200_000 : 60_000;
+const PRELOAD_ROWS = hasMouse ? 10_000 : 3_000;
+const PRELOAD_CELLS = hasMouse ? 200_000 : 60_000;
 
 /** The cells of the sheets, read in chunks of rows as the grid scrolls. `sheet` is the one that shows without what a filter hides, and `edits` changes with what is typed. */
 export function useRows({ book, sheetIndex, dataOf, isHere, mountedRef }: Sheets, sheet: SheetInfo, edits: number, showError: (error: unknown) => void) {
@@ -98,7 +97,7 @@ export function useRows({ book, sheetIndex, dataOf, isHere, mountedRef }: Sheets
     const { info } = dataOf(sheetIndex);
     const chunks = Math.floor(PRELOAD_CELLS / (Math.max(1, info.cols) * CHUNK_ROWS));
     const rows = Math.min(info.rows, PRELOAD_ROWS, chunks * CHUNK_ROWS);
-    const step = CHUNK_ROWS * (isWeb ? 3 : 2);
+    const step = CHUNK_ROWS * (hasMouse ? 3 : 2);
     if (!rows) return;
     const timer = setTimeout(async () => {
       for (let start = 0; start < rows && !cancelled; start += step) {

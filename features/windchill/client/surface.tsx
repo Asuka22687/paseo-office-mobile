@@ -1,7 +1,8 @@
 import type { PluginTheme } from "../../../host/contract";
-import { HtmlFrame, type HtmlFrameHandle } from "../../../host/ui";
+import type { HtmlFrameHandle } from "../../../host/ui";
 import { memo, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
+import { Page } from "../../../kit/page";
 import type { Mesh } from "../shared";
 import { corner, type as sizes } from "../../../kit/design/look";
 import { frameTheme } from "../../../kit/viewer/frame";
@@ -29,13 +30,13 @@ export const WindchillSurface = memo(function WindchillSurface({ theme, mesh, pi
   if (!mesh || failed) {
     return picture && /^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/=]+$/.test(picture) ?
       <View style={{ height: compact ? 230 : 310, borderRadius: corner.card, overflow: "hidden", backgroundColor: "white" }}>
-        <HtmlFrame fill html={'<style>html,body{height:100%;margin:0;background:white}img{width:100%;height:100%;object-fit:contain}</style><img src="' + picture + '">'}/>
+        <Page fill html={'<style>html,body{height:100%;margin:0;background:white}img{width:100%;height:100%;object-fit:contain}</style><img src="' + picture + '">'}/>
       </View> : says(t("Preview unavailable."));
   }
   return <>
     <View style={{ height: compact ? 340 : 425 }}
       onTouchStart={() => lock(true)} onTouchEnd={() => lock(false)} onTouchCancel={() => lock(false)}>
-      <HtmlFrame ref={frame} fill scrollEnabled={false} html={page}
+      <Page ref={frame} fill scrollEnabled={false} html={page}
         onError={e => { if (e.type === "load" || e.type === "script") fail(); }}
         onMessage={event => {
           const { type, gzip } = (event ?? {}) as { type?: string; gzip?: boolean };

@@ -1,7 +1,8 @@
 import type { PluginTheme } from "../../host/contract";
 import { type PluginClientContext, type PluginScreenProps, useWorkspaceLayout } from "../../host/client";
 import { useMemo, useRef, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { isAndroid } from "../os";
 import { Icon } from "../../host/ui";
 import { useAndroidBack } from "../back";
 import { placedTab, SwipeGuard } from "../front";
@@ -72,7 +73,7 @@ function androidPanel(Panel: FileViewer["Component"]) {
 export function registerFileViewers(client: PluginClientContext) {
   // A function each: a loop has one variable for all of its rounds on Android.
   allViewers().forEach(({ id, title, icon, Component }) => {
-    const Panel = Platform.OS === "android" ? androidPanel(Component) : Component;
+    const Panel = isAndroid ? androidPanel(Component) : Component;
     client.addWorkspacePanel({ id, title, icon, params: fileParams, identity, Component: placedTab(Panel) });
   });
 }

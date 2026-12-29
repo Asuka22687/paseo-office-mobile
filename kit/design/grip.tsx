@@ -1,12 +1,13 @@
 import type { PluginTheme } from "../../host/contract";
 import { Icon } from "../../host/ui";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Animated, PanResponder, Platform, Text } from "react-native";
+import { Animated, PanResponder, Text } from "react-native";
+import { isWeb } from "../os";
 import { glide } from "./motion";
 import { blockColors, blockOf, corner, ink, lifted, line, motion, raised, REACH, TOUCH, type } from "./tokens";
 import { t } from "../../core/shared/words";
 
-const web = Platform.OS === "web", EDGE = 8, SIDE = blockOf(true).edge, STAY_MS = 1500;
+const EDGE = 8, SIDE = blockOf(true).edge, STAY_MS = 1500;
 
 /**
  * At the right edge of a long document or list, there while it moves and a moment longer. Pulled up or down it goes through all of it, and says
@@ -55,7 +56,7 @@ export function Grip({ theme, y, maxY, height, top = 0, label, quiet, showRef, o
         // Beside the thumb, which would cover the number.
         held && { marginRight: 60 },
         // A browser would scroll what is below.
-        web && { touchAction: "none", userSelect: "none", cursor: "grab" } as object]}>
+        isWeb && { touchAction: "none", userSelect: "none", cursor: "grab" } as object]}>
       {(!quiet || held) && <Text numberOfLines={1} style={{ color: held ? ink(c) : c.foreground, fontSize: held ? type(theme).title : type(theme).text, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{label}</Text>}
       <Icon name="ChevronsUpDown" size={18} color={held ? ink(c) : c.foregroundMuted} />
     </Animated.View>

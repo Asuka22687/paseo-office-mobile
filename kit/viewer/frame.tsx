@@ -5,10 +5,12 @@ import { CadTimeline } from "./timeline";
 import { TimelineProgress } from "../design/progress";
 import type { PluginTheme } from "../../host/contract";
 import { useRpc } from "../../host/client";
-import { copyText, HtmlFrame, type HtmlFrameHandle, useToast } from "../../host/ui";
+import { copyText, type HtmlFrameHandle, useToast } from "../../host/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentType, type ReactNode, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
+import { Page } from "../page";
+import { isAndroid } from "../os";
 import type { PanelProps } from "./registry";
 import { fileNameOf } from "../../core/shared/file-types";
 import { type ViewerKind, viewerCancelRpc, viewerChunkRpc, viewerPrepareRpc } from "../../core/shared/viewers";
@@ -32,7 +34,6 @@ export function frameTheme(theme: PluginTheme, compact = true) {
     soft: accent + (dark ? "57" : "24"), outer, ...type(theme, compact) };
 }
 
-const LABELS: Record<ViewerKind, string> = { step: t("3D model"), dwg: t("Drawing") };
 
 /** A workspace panel that shows one kind of converted file in the page `html`. */
 export function createViewerPanel(kind: ViewerKind, page: string): ComponentType<PanelProps & { preview?: ReactNode; timeline?: CadTimeline; onBom?(name: string): void; onCancel?(): void }> {
@@ -212,14 +213,13 @@ export function createViewerPanel(kind: ViewerKind, page: string): ComponentType
     useImperativeHandle(toolsRef, () => displayed ? [{ icon: "RotateCw", label: t("Refresh"), run: again }] : []);
     // On a computer Escape closes these, and the arrow leaves.
     useImperativeHandle(backRef, () => () => {
-      if (Platform.OS !== "android" || !frame.current || !page.current?.open) return false;
+      if (!isAndroid || !frame.current || !page.current?.open) return false;
       // Not left to the page's answer: one that hangs would hold the user in the file.
       page.current.open--;
       frame.current.postMessage({ type: "back" });
       return true;
     });
 
-    if (!HtmlFrame) return <ErrorView theme={theme} icon="FileX" message={t("This version of Paseo doesn't support the {0} viewer. Update the app.", LABELS[kind])} />;
     if (cancelled || file.isError || frameError) {
       return (
         <ErrorView theme={theme} icon={cancelled ? "CircleX" : "FileX"}
@@ -230,7 +230,7 @@ export function createViewerPanel(kind: ViewerKind, page: string): ComponentType
     }
     return (
       <View style={{ flex: 1, backgroundColor: colors.surface0 }}>
-        <HtmlFrame
+        <Page
           // Refresh starts the page afresh.
           key={reload}
           ref={frame}

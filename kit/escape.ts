@@ -1,5 +1,5 @@
 import { useActionHandler, useActionScope } from "../host/client";
-import { isWeb } from "./web";
+import { isWeb } from "./os";
 
 /** The action behind `useEscape`, and the scope that it is asked for in. */
 export const LEAVE = "leave";

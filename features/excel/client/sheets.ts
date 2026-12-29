@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { hasMouse } from "../../../kit/os";
 import { useRpc } from "../../../host/client";
 import type { RpcOutput } from "../../../host/contract";
 import { withRetry } from "../../../kit/rpc-retry";
@@ -10,7 +10,7 @@ import type { Point } from "./selection";
 export type Book = RpcOutput<typeof excelOpenRpc>;
 
 /** Chunks of rows that are read at the same time. */
-const PARALLEL = Platform.OS === "web" ? 4 : 2;
+const PARALLEL = hasMouse ? 4 : 2;
 /** What was kept for sheets by their place, for where they stand now. Under another name it is another sheet, but for the one that was `renamed` from the first to the second. */
 export function placed<T>(kept: Record<number, T>, from: string[], to: string[], renamed?: [string, string]): Record<number, T> {
   return Object.fromEntries(to.flatMap((name, place) => { const before = from.indexOf(name === renamed?.[1] ? renamed[0] : name); return kept[before] === undefined ? [] : [[place, kept[before]]]; }));

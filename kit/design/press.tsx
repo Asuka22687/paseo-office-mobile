@@ -1,9 +1,10 @@
 import type { Ref } from "react";
-import { Platform, Pressable as Bare, type PressableProps, type PressableStateCallbackType, type View, type ViewStyle } from "react-native";
+import { Pressable as Bare, type PressableProps, type PressableStateCallbackType, type View, type ViewStyle } from "react-native";
+import { isAndroid } from "../os";
 import { buzz } from "../inside/haptics";
 import { feels, WAVE } from "./tokens";
 
-const PHONE = Platform.OS === "android", RIPPLE = { color: WAVE, foreground: true };
+const PHONE = isAndroid, RIPPLE = { color: WAVE, foreground: true };
 /** What a finger feels, and nowhere else is it said how strong: `feels` in tokens.ts. */
 export const feel = (what: keyof typeof feels) => { const style = feels[what]; if (style) buzz(style); };
 

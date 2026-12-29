@@ -1,5 +1,5 @@
 import { Component, createElement, useEffect, useState } from "react";
-import { Platform } from "react-native";
+import { isWeb } from "../os";
 import { placeOf, provider } from "./tree";
 
 /**
@@ -27,7 +27,7 @@ export class SwipeLock extends Component<{ held: boolean }, { to?: Switch }> {
   state: { to?: Switch } = {};
 
   componentDidMount() {
-    if (Platform.OS === "web") return;
+    if (isWeb) return;
     try { this.setState({ to: provider(placeOf(this), value => typeof value.setOpenGestureBlocked === "function")?.memoizedProps?.value as Switch | undefined }); } catch { /* As without a guard. */ }
   }
   render() {

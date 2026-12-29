@@ -5,6 +5,7 @@ import { branches, treeOf, unfoldedAt } from "./family";
 import { ago, cut, hostsOf, isLone, namesOf, type Pc, type Section, single, type Space } from "./model";
 import { clockIn } from "./recent";
 import { type Acts, Gap, type Look, JobRow, MoreRow, ProjectRow, SectionHead, SpaceRow } from "./rows";
+import { timeAhead } from "../../../core/shared/dates";
 import { t } from "../../../core/shared/words";
 
 interface Props {
@@ -27,7 +28,7 @@ export const Block = memo(function Block({ look, acts, section, now, pcs, mixed,
     const more = rest.length > 0 || unfolded === "all" && shown.length > branches(jobs, unfoldedAt(key, space, { has: one => one !== less && open.has(one) })!).shown.length;
     return <Movable key={space.key} {...pulled} list={key} id={space.key}>
       {!first && <Gap look={look} />}
-      <SpaceRow look={look} acts={acts} block={key} space={space} used={clockIn(section, space.used) ?? ago(space.used, now)} lost={stateOf(space.host) === "lost"} open={here === space.key} picked={chosen && chosen.has(space.key)} unfolded={!!unfolded} tells={kind === "wants" || lone || kind === "busy" && space.state === "waiting"} first={first} from={top || kind === "pinned" ? space.project?.name : undefined} host={host ? undefined : nameOf(space.host)} last={end && !shown.length} />
+      <SpaceRow look={look} acts={acts} block={key} space={space} used={space.resumes ? t("Continues {0}", timeAhead(space.resumes, now)) : clockIn(section, space.used) ?? ago(space.used, now)} lost={stateOf(space.host) === "lost"} open={here === space.key} picked={chosen && chosen.has(space.key)} unfolded={!!unfolded} tells={kind === "wants" || lone || kind === "busy" && space.state === "waiting"} first={first} from={top || kind === "pinned" ? space.project?.name : undefined} host={host ? undefined : nameOf(space.host)} last={end && !shown.length} />
       {shown.map((job, index) => { const last = !more && index === shown.length - 1; return <Fragment key={job.key}><Gap look={look} /><JobRow look={look} acts={acts} job={job} by={space.title} used={ago(job.used, now)} end={last} last={end && last} still={!!picked} /></Fragment>; })}
       {more && <><Gap look={look} /><MoreRow look={look} rest={rest} last={end} under={space} onPress={() => acts.more(key, space)} /></>}
     </Movable>;

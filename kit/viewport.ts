@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Animated, type GestureResponderEvent, PanResponder, type PanResponderGestureState, Platform, type View } from "react-native";
+import { Animated, type GestureResponderEvent, PanResponder, type PanResponderGestureState, type View } from "react-native";
 import { createFling } from "./fling";
+import { isWeb } from "./os";
 import { type DomScroller, enableDomScroll, onZoomWheel } from "./web";
 
 interface Options {
@@ -14,7 +15,6 @@ interface Options {
   onWebTap(x: number, y: number, duration: number): void;
 }
 
-const web = Platform.OS === "web";
 export const TOUCH_SLOP = 8;
 type Touches = ArrayLike<{ pageX: number; pageY: number }>;
 
@@ -186,7 +186,7 @@ function createMotion(options: RefObject<Options>, root: RefObject<View | null>)
     tap = null;
   }
   // A browser's touch event has no place of its own, only its touches have.
-  const touchHandlers = web ? {
+  const touchHandlers = isWeb ? {
     onTouchStart({ nativeEvent: e }: GestureResponderEvent) {
       measure();
       if (e.touches.length >= 2) {
@@ -214,15 +214,15 @@ function createMotion(options: RefObject<Options>, root: RefObject<View | null>)
     const claim = () => mode === "pending" && (mode = "custom", true);
     const regrip = ({ nativeEvent: { touches } }: GestureResponderEvent) => { if (mode === "pinch" && touches.length >= 2) movePinch(touches, true); };
     return Object.assign(PanResponder.create({
-      onStartShouldSetPanResponder: () => !web || !!hooks.allowWebStart?.(),
-      onMoveShouldSetPanResponder: () => !web,
+      onStartShouldSetPanResponder: () => !isWeb || !!hooks.allowWebStart?.(),
+      onMoveShouldSetPanResponder: () => !isWeb,
       onPanResponderTerminationRequest: () => false,
       onPanResponderStart: regrip,
       onPanResponderEnd: regrip,
       onPanResponderGrant: (event, state) => {
         measure();
         hooks.onCancel?.();
-        if (web) { mode = hooks.onWebGrant?.(state) ? "web" : "idle"; return; }
+        if (isWeb) { mode = hooks.onWebGrant?.(state) ? "web" : "idle"; return; }
         caught = fling.stop();
         if (event.nativeEvent.touches.length >= 2) { mode = "pinch"; beginPinch(event.nativeEvent.touches); return; }
         mode = "pending";
@@ -230,7 +230,7 @@ function createMotion(options: RefObject<Options>, root: RefObject<View | null>)
       },
       onPanResponderMove: (event, state) => {
         if (mode === "web") return void hooks.onWebMove?.(state);
-        if (web) return;
+        if (isWeb) return;
         const touches = event.nativeEvent.touches;
         if (touches.length >= 2) {
           if (mode !== "pinch") { hooks.onCancel?.(); mode = "pinch"; beginPinch(touches); }
@@ -285,7 +285,7 @@ export function useViewportMotion(options: Options) {
   const ready = !!options.viewport;
   useEffect(() => {
     if (!ready) return undefined;
-    return web ? state.listenWeb(scrollerRef.current) : state.listenNative();
+    return isWeb ? state.listenWeb(scrollerRef.current) : state.listenNative();
   }, [state, ready]);
   const negativeX = useTranslation(state.x, options.maxX);
   const negativeY = useTranslation(state.y, options.maxY);

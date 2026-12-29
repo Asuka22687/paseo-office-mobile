@@ -2,7 +2,7 @@ import { FILE_PANEL, openExternalUrl, type PluginWorkspacePanelProps, useActionH
 import { copyText, Icon, ScrollView, useToast } from "../../../host/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
-import { type GestureResponderEvent, Keyboard, Platform, Text, type TextInput, View } from "react-native";
+import { type GestureResponderEvent, Keyboard, Text, type TextInput, View } from "react-native";
 import type { z } from "zod";
 import { Enter } from "../../../kit/design/motion";
 import { extensionOf } from "../../../core/shared/file-types";
@@ -24,6 +24,7 @@ import { useInFront } from "../../../kit/front";
 import { useStable } from "../../../kit/use-stable";
 import { type FileAction, useFileActions } from "../../../kit/file-actions";
 import { viewerFor } from "../../../kit/viewer/registry";
+import { isAndroid } from "../../../kit/os";
 import { focusElsewhere, holdsKeys } from "../../../kit/web";
 import { type DialogAction, FileDialog, PickedList } from "./actions";
 import { Explorer, useWidth } from "./explorer";
@@ -104,7 +105,7 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
       const viewer = plain ? undefined : viewerFor(extensionOf(path))?.id,
         panelId = !viewer || viewer === "photo" && !windows ? FILE_PANEL : viewer;
       workspaceLayout.open({ panelId, params: { path: nativePath(path, windows),
-        ...(Platform.OS === "android" && panelId !== FILE_PANEL ? { folderTab: tab.id, chat } : {}),
+        ...(isAndroid && panelId !== FILE_PANEL ? { folderTab: tab.id, chat } : {}),
         ...(panelId === "photo" ? { sort: sort + (descending ? " desc" : "") } : {}) } },
       beside ? { placement: { type: "beside" } } : undefined);
     } catch (error) { if (request === now.navigation) fail(error); }

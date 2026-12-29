@@ -8,7 +8,7 @@ import { useRpc } from "../../../host/client";
 import { copyText, Icon, ScrollView, TextInput, useToast } from "../../../host/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, PixelRatio, Platform, type TextInput as NativeTextInput, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Animated, PixelRatio, type TextInput as NativeTextInput, Text, useWindowDimensions, View } from "react-native";
 import { Pressable } from "../../../kit/design/press";
 import { type FileTool, type PanelProps, toolLines } from "../../../kit/viewer/registry";
 import { useMenu } from "../../../kit/design/menu";
@@ -37,10 +37,10 @@ import { useWorking } from "./working";
 import { useSettled } from "../../../kit/use-settled";
 import { useUnder } from "../../../kit/design/fold";
 import { friendlyError, withRetry } from "../../../kit/rpc-retry";
+import { hasMouse, isWeb } from "../../../kit/os";
 import { bindOneLine, focusDom, keepsFocus, lastPointerType, typeLineBreak } from "../../../kit/web";
 import { says, t } from "../../../core/shared/words";
 
-const isWeb = Platform.OS === "web";
 /** Shows a web box made for several lines as one line, which scrolls to where the cursor is. */
 const oneLine = (lineHeight: number) => ({ lineHeight, whiteSpace: "pre", overflow: "hidden" }) as object;
 const ZOOM_MIN = 20;
@@ -430,7 +430,7 @@ function Workbook({ theme, host, layout: { compact }, backRef, toolsRef, onNote,
 
   // ---- UI
 
-  const touch = !isWeb || compact || lastPointerType() === "touch";
+  const touch = !hasMouse || compact || lastPointerType() === "touch";
   const size = type(theme, compact), mark = ink(colors), sized = { theme, compact }, paint = blockColors(colors), { edge } = blockOf(compact);
   const fieldStyle = {
     // Android makes room for every line of a cell with line breaks, though it shows them in one.

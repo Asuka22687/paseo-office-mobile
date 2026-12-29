@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BackHandler, Platform } from "react-native";
+import { BackHandler } from "react-native";
+import { isAndroid } from "./os";
 import { useInFront } from "./front";
 
 export { useInFront };
@@ -17,7 +18,7 @@ export function useAndroidBack(wanted: boolean, back: () => void | boolean) {
     listener.current = BackHandler.addEventListener("hardwareBackPress", () => latest.current() !== false);
   };
   useLayoutEffect(() => {
-    if (!enabled || Platform.OS !== "android" || !BackHandler?.addEventListener) return;
+    if (!enabled || !isAndroid || !BackHandler?.addEventListener) return;
     subscribe();
     return () => { listener.current?.remove(); listener.current = null; };
   }, [enabled]);
@@ -38,7 +39,7 @@ export function useBackHistory<T>() {
     const entries: T[] = [];
     return {
       push(value: T) {
-        if (Platform.OS !== "android") return;
+        if (!isAndroid) return;
         if (entries.length === 50) entries.shift();
         entries.push(value);
       },

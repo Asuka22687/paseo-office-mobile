@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
-import { isWeb } from "./web";
+import { isWeb } from "./os";
 
 const watch = (changed: () => void) => { const watching = AppState.addEventListener("change", changed); return () => watching.remove(); };
 /**

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, type ScrollView, View } from "react-native";
-import { followPointer, isWeb } from "../../../kit/web";
+import { type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, View } from "react-native";
+import { isAndroid, isWeb } from "../../../kit/os";
+import { followPointer } from "../../../kit/web";
 import { landing, seenFrom } from "./model";
 
 /** So far a finger that only holds still may stray. */
@@ -125,7 +126,7 @@ export function useDrag(drop: (list: string, keys: string[], from: number, to: n
 export type Drag = ReturnType<typeof useDrag>;
 
 // On Android another zIndex takes the view out and puts it in again, under the finger. Its elevation says the same without that.
-const raised = (level: number) => Platform.OS === "android" ? { elevation: level } : { zIndex: level };
+const raised = (level: number) => isAndroid ? { elevation: level } : { zIndex: level };
 
 /** One of the things that can be pulled. All of one `list` stand in the same view, one below the other, `apart` from the next. While it is held it is `paint`ed, or what it passes would be seen between its rows. */
 export function Movable({ add, laid, lifted, list, id, paint, corner, apart = 0, children }: Pick<Drag, "add" | "laid" | "lifted"> & { list: string; id: string; paint: string; corner: number; apart?: number; children: ReactNode }) {

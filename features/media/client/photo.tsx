@@ -1,8 +1,9 @@
 import { useRpc } from "../../../host/client";
-import { HtmlFrame, type HtmlFrameHandle } from "../../../host/ui";
+import type { HtmlFrameHandle } from "../../../host/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
+import { Page } from "../../../kit/page";
 import { fileNameOf } from "../../../core/shared/file-types";
 import { listDirectoryRpc, openListing, photo, thumbnailsRpc } from "../../../core/shared/folders";
 import { isTransportError, withRetry } from "../../../kit/rpc-retry";
@@ -109,10 +110,10 @@ export function PhotoPanel({ host, theme, layout, params, tab, moved, toolsRef, 
     void send();
   };
 
-  if (error || !HtmlFrame) return <ErrorView theme={theme} icon="FileX" message={error || t("Update the Paseo app to view photos.")}
+  if (error) return <ErrorView theme={theme} icon="FileX" message={error}
     onRetry={() => setError("")} />;
   return <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
-    <HtmlFrame ref={frame} html={page} fill scrollEnabled={false} onMessage={onMessage}
+    <Page ref={frame} html={page} fill scrollEnabled={false} onMessage={onMessage}
       onError={event => setError(t("Couldn't open photo viewer. {0}", event.message))} />
   </View>;
 }

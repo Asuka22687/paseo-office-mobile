@@ -98,7 +98,7 @@ export const SpaceRow = memo(function SpaceRow({ look, acts, block, space, used,
   /** What stands under it is there to be seen. */ unfolded?: boolean;
 }) {
   const { colors, compact, touch } = look, size = type(colors.theme, compact), [over, setOver] = useState(false), [held, setHeld] = useState(false);
-  const { jobs, by } = space, says = space.state === "done" ? "" : STATES[space.state], where = [by, by ? "" : from, host, space.worktree && space.branch].filter(Boolean).join(" · ");
+  const { jobs, by } = space, says = space.resumes ? space.unsent ? t("Usage limit, {0} {0|message|messages} waiting", space.unsent) : t("Usage limit") : space.state === "done" ? "" : STATES[space.state], where = [by, by ? "" : from, host, space.worktree && space.branch].filter(Boolean).join(" · ");
   // A phone has the same in the bar of what is picked, and all its width for the name.
   const menu = picked === null && !compact, bare = menu && (over || held || touch), turning = space.state === "running" || space.state === "waiting", wants = !!says && !turning;
   return <View {...menuProps(event => { if (picked === null) acts.menu(space, event); })} style={{ justifyContent: "center", opacity: space.leaving ? 0.45 : 1 }}>
@@ -115,7 +115,7 @@ export const SpaceRow = memo(function SpaceRow({ look, acts, block, space, used,
           <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: size.small, color: colors.foregroundMuted }}>{where}</Text>
         </View>}
       </View>
-      <Text style={{ marginRight: jobs ? compact ? 30 : 22 : 0, fontSize: size.small, color: colors.foregroundMuted, opacity: bare ? 0 : 1 }}>{used}</Text>
+      <Text style={{ marginRight: jobs ? compact ? 30 : 22 : 0, fontSize: size.small, color: space.resumes ? hueOf(space.state, colors) : colors.foregroundMuted, opacity: bare ? 0 : 1 }}>{used}</Text>
     </BlockRow>
     {jobs && <View style={{ position: "absolute", right: compact ? 4 : 5 }}>
       <Extra look={look} icon={unfolded ? "ChevronUp" : "ChevronDown"} size={compact ? 16 : 14} label={unfolded ? t("Collapse") : t("Expand")} name={unfolded ? t("Collapse subagents of {0}", space.title) : t("Expand subagents of {0}", space.title)} open={!!unfolded} color={colors.foregroundMuted} onPress={() => acts.unfold(block, space)} />

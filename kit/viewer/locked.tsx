@@ -3,7 +3,8 @@ import { useRpc } from "../../host/client";
 import { Icon, TextInput, useToast } from "../../host/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Platform, Text, type TextStyle, View } from "react-native";
+import { Text, type TextStyle, View } from "react-native";
+import { isWeb } from "../os";
 import { fileNameOf } from "../../core/shared/file-types";
 import { documentLockRpc, documentShowRpc } from "../../core/shared/office";
 import { useFarScreen } from "../far-screen";
@@ -14,7 +15,7 @@ import { Centered, ErrorView, IconButton, LoadingView } from "../design/ui";
 import { t } from "../../core/shared/words";
 
 /** The box around the field shows the focus' place already; browsers draw another one. */
-const noOutline = (Platform.OS === "web" ? { outlineStyle: "none", outlineWidth: 0 } : {}) as TextStyle;
+const noOutline = (isWeb ? { outlineStyle: "none", outlineWidth: 0 } : {}) as TextStyle;
 
 /**
  * What a document that did not open shows. One locked with a password asks for it. One with a sensitivity label opens like any other as far as the label lets this user take its contents

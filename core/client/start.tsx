@@ -9,7 +9,7 @@ import { addFarScreen, lendPc } from "../../kit/pcs";
 import { legible } from "../../kit/design/tokens";
 import { registerFileViewers } from "../../kit/viewer/for-file";
 import { addViewers } from "../../kit/viewer/registry";
-import { isWeb } from "../../kit/web";
+import { isWeb } from "../../kit/os";
 import { arrangeExplorer } from "./default-tab";
 import type { ClientFeature } from "./feature";
 import { PageButton } from "./page-button";

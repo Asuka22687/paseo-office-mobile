@@ -1,4 +1,5 @@
-import { canCopyPng, copyPng, isWeb } from "../web";
+import { isWeb } from "../os";
+import { canCopyPng, copyPng } from "../web";
 import { looked } from "./tree";
 import { t } from "../../core/shared/words";
 

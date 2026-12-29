@@ -8,7 +8,8 @@ import { Pressable } from "../../../kit/design/press";
 import { type MailColleague, joinRecipients, mailPeopleRpc, type MailPerson, personName, splitRecipients } from "../shared";
 import { blockColors, BlockRow, corner, line, type } from "../../../kit/design/look";
 import { useSettled } from "../../../kit/use-settled";
-import { holdsFocus, isWeb, keepsFocus, pasteLines, webStyle } from "../../../kit/web";
+import { isWeb } from "../../../kit/os";
+import { holdsFocus, keepsFocus, pasteLines, webStyle } from "../../../kit/web";
 import { formRow, Initial } from "./ui";
 import { t } from "../../../core/shared/words";
 

@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "react";
-import { Platform } from "react-native";
 import { copyText, useToast } from "../../../host/ui";
+import { isWeb } from "../../../kit/os";
 import { readClipboardText } from "../../../kit/web";
 import { type Area, type Change, Holds, LOOK_STEP, MAX_COLS, MAX_ROWS } from "../shared";
 import { type CellCopy, copyCells, isOwn, linesFor, MAX_RANGE_CELLS, partsOf, planPaste, rangeCells, written } from "./clipboard";
@@ -222,7 +222,7 @@ export function useCopying({ book, bySheet, sheetIndex, dataOf, mountedRef }: Sh
   };
 
   const pasteAction = async (values?: boolean) => {
-    const text = Platform.OS === "web" ? await readClipboardText() : null;
+    const text = isWeb ? await readClipboardText() : null;
     if (text !== null) void pasteText(text, values);
     else if (clipboardRef.current) void pasteText(clipboardRef.current.tsv, values);
     else ask();

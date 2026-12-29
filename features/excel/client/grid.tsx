@@ -2,7 +2,7 @@ import {
   forwardRef, type ReactNode, startTransition, useEffect, useImperativeHandle, useLayoutEffect,
   useMemo, useRef, useState,
 } from "react";
-import { Animated, type LayoutChangeEvent, PanResponder, Platform, View } from "react-native";
+import { Animated, type LayoutChangeEvent, PanResponder, View } from "react-native";
 import type { CellStyle, SheetInfo } from "../shared";
 import { type ImageSource } from "./drawings";
 import {
@@ -13,12 +13,12 @@ import { useSlots } from "./slots";
 import { flingDistance } from "../../../kit/fling";
 import { useUnder } from "../../../kit/design/fold";
 import { TOUCH_SLOP, useViewportMotion } from "../../../kit/viewport";
+import { hasMouse, isWeb } from "../../../kit/os";
 import { isShiftDown, lastPointerType } from "../../../kit/web";
 import {
   Hit, GridSelection, GridEditing, BlockSpan, DrawContext, Region, Headers,
 } from "./layers";
 
-const isWeb = Platform.OS === "web";
 
 /** Holding this long without moving starts a range selection. */
 const LONG_PRESS_MS = 420;
@@ -306,7 +306,7 @@ export const SheetGrid = forwardRef<SheetGridHandle, SheetGridProps>(function Sh
     state.pageY = pageY;
     state.onHit = onHit;
     onHit(hitTest(pageX, pageY));
-    const margin = isWeb ? 0 : 28;
+    const margin = hasMouse ? 0 : 28;
     /** How far to go for a pointer at `at`, when what scrolls has `size` from `start` on. */
     const step = (at: number, start: number, size: number) => {
       const distance = Math.min(0, at - start - margin) || Math.max(0, at - start - size + margin);

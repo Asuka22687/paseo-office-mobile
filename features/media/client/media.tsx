@@ -1,7 +1,8 @@
 import { useRpc, useWorkspaceLayout } from "../../../host/client";
-import { HtmlFrame, type HtmlFrameHandle } from "../../../host/ui";
+import type { HtmlFrameHandle } from "../../../host/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
+import { Page } from "../../../kit/page";
 import { mediaCloseRpc, mediaOpenRpc, type MediaQuality, mediaReadRpc } from "../shared";
 import { fileNameOf } from "../../../core/shared/file-types";
 import { friendlyError, withRetry } from "../../../kit/rpc-retry";
@@ -26,8 +27,7 @@ export function MediaPanel(props: PanelProps) {
   const { setTitle } = tab;
   useEffect(() => setTitle(name), [name, setTitle]);
 
-  if (error || !HtmlFrame) return <ErrorView theme={theme} icon="FileX"
-    message={error || t("Update the Paseo app to view media.")}
+  if (error) return <ErrorView theme={theme} icon="FileX" message={error}
     onRetry={() => { fail(""); retry(n => n + 1); }} />;
 
   return <Player key={JSON.stringify([host.id, params.path, attempt])} {...props} fail={fail} />;
@@ -97,7 +97,7 @@ function Player({ theme, layout, workspaceId, params, tab, fail }: PanelProps & 
 
   return <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
     {workspaceId && <PauseHidden workspaceId={workspaceId} tab={tab} frame={frame} />}
-    <HtmlFrame ref={frame} html={page} fill scrollEnabled={false} onMessage={message}
+    <Page ref={frame} html={page} fill scrollEnabled={false} onMessage={message}
       onError={event => fail(t("Couldn't open media viewer. {0}", event.message))} />
   </View>;
 }

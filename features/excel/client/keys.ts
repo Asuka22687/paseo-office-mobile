@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useRef } from "react";
-import { Platform } from "react-native";
+import { isWeb } from "../../../kit/os";
 import { bindGridDom } from "../../../kit/web";
 import type { SheetGridHandle } from "./grid";
 import type { Range } from "./model";
@@ -26,7 +26,7 @@ export function useGridKeys(grid: RefObject<SheetGridHandle | null>, doing: Doin
   const now = useRef(doing);
   now.current = doing;
   useEffect(() => {
-    if (Platform.OS !== "web") return;
+    if (!isWeb) return;
     return bindGridDom(grid.current?.node(), {
       onKey(key) {
         const a = now.current;

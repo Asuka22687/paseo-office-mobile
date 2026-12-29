@@ -1,6 +1,6 @@
-import { Platform } from "react-native";
 import { looked } from "./tree";
 import { t } from "../../core/shared/words";
+import { isAndroid } from "../os";
 
 type Does<Given extends unknown[]> = (...given: [...Given, how: object]) => Promise<unknown>;
 interface Modules {
@@ -11,7 +11,7 @@ const modules = () => (globalThis as { expo?: { modules?: Modules } }).expo?.mod
 
 /** Whether this phone can hand a file to its other apps. The app has what Paseo's own download does it with, which a plugin has no way to ask for. */
 export function canShare() {
-  if (Platform.OS !== "android") return false;
+  if (!isAndroid) return false;
   const { ExponentFileSystem: files, ExpoSharing: sharing } = modules(), can = !!files?.cacheDirectory && !!sharing;
   looked(t("Share"), can);
   return can;

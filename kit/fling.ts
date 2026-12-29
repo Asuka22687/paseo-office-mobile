@@ -1,4 +1,5 @@
-import { Animated, Platform } from "react-native";
+import { Animated } from "react-native";
+import { isIos, isWeb } from "./os";
 
 /**
  * Momentum after a flick. On phones the deceleration runs on the native UI thread, so the content
@@ -13,7 +14,7 @@ interface Fling {
 }
 
 /** Speed kept per millisecond, close to each platform's own scroll views. */
-const DECELERATION = Platform.OS === "ios" ? 0.998 : 0.9975;
+const DECELERATION = isIos ? 0.998 : 0.9975;
 const MAX_VELOCITY = 10;
 
 function clampVelocity(velocity: number): number {
@@ -33,7 +34,7 @@ export function createFling(
 ): Fling {
   let generation = 0;
   let active = 0;
-  const useNativeDriver = Platform.OS !== "web";
+  const useNativeDriver = !isWeb;
   const stop = () => {
     if (active === 0) return false;
     active = 0;

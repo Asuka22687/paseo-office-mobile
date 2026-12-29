@@ -1,7 +1,8 @@
 import type { PluginTheme } from "../../host/contract";
 import type { PluginScreenProps } from "../../host/client";
 import { Component, createRef, type ReactNode } from "react";
-import { Platform, StatusBar, View } from "react-native";
+import { StatusBar, View } from "react-native";
+import { isAndroid } from "../os";
 import { routerNear } from "./router";
 import { looked, placeOf } from "./tree";
 import { t } from "../../core/shared/words";
@@ -34,7 +35,7 @@ export class FullScreen extends Component<Props, { leave?: () => void }> {
   componentWillUnmount() { try { this.bar?.setNativeProps({ style: { display: "flex" } }); } catch { /* It is gone as well. */ } }
   private arrange() {
     const { title, layout, host } = this.props;
-    if (Platform.OS !== "android" || !layout.compact) return;
+    if (!isAndroid || !layout.compact) return;
     try {
       const bar = barOver(this.box.current as unknown as Element | null, title), router = routerNear(placeOf(this));
       looked(t("Header gestures"), !!bar);

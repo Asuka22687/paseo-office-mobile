@@ -12,10 +12,11 @@ import { imageGestures } from "../image-gestures";
 import type { PluginTheme } from "../../../host/contract";
 import { useRpc } from "../../../host/client";
 import type { PageProps } from "../../../kit/pages";
-import { HtmlFrame, useToast } from "../../../host/ui";
+import { useToast } from "../../../host/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
+import { Page } from "../../../kit/page";
 import { openLocalRpc } from "../../../core/shared/folders";
 import { mailAttachmentRpc, mailImageRpc } from "../shared";
 import { extensionOf } from "../../../core/shared/file-types";
@@ -126,8 +127,7 @@ function ImageView({ theme, hostId, path, onSave }: { onSave(): void; theme: Plu
     [image.data, ground]);
   if (image.isError) return <ErrorView theme={theme} message={friendlyError(image.error)} onRetry={() => void image.refetch()} />;
   if (!image.data) return <ViewerProgress key={path} centered theme={theme} label={t("Preparing image preview")} seconds={3} />;
-  if (!HtmlFrame) return <ErrorView theme={theme} message={t("This Paseo app version can't display images. Update the app.")} />;
-  return <HtmlFrame html={html} fill scrollEnabled onMessage={message => {
+  return <Page html={html} fill scrollEnabled onMessage={message => {
     if ((message as { type?: string } | null)?.type === "saveImage") onSave();
   }} />;
 }

@@ -1,7 +1,8 @@
 import type { PluginTheme } from "../../../host/contract";
-import { copyText, HtmlFrame, Markdown, useToast } from "../../../host/ui";
+import { copyText, Markdown, useToast } from "../../../host/ui";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
+import { Page } from "../../../kit/page";
 import { line, TextButton } from "../../../kit/design/look";
 import { canCopyPicture, copyPicture } from "../../../kit/inside/pictures";
 import { copyPage, webStyle } from "../../../kit/web";
@@ -31,7 +32,7 @@ function TableView({ table, theme, compact }: { table: Table; theme: PluginTheme
       <TextButton theme={theme} compact={compact} icon="Table" label={t("Copy table")} onPress={() => tell(copy(), t("Table copied"))} />
       {canCopyPicture() && <TextButton theme={theme} compact={compact} icon="Image" label={t("Copy as image")} disabled={!!drawing} onPress={() => tell(copyPicture(draw()), t("Image copied"))} />}
     </View>
-    {drawing && <View pointerEvents="none" style={UNSEEN}><HtmlFrame html={drawing.page} fill scrollEnabled={false} onMessage={heard} onError={drawing.fail} /></View>}
+    {drawing && <View pointerEvents="none" style={UNSEEN}><Page html={drawing.page} fill scrollEnabled={false} onMessage={heard} onError={drawing.fail} /></View>}
   </View>;
 }
 

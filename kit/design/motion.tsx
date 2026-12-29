@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, Platform, type ViewStyle } from "react-native";
+import { AccessibilityInfo, Animated, Easing, type ViewStyle } from "react-native";
+import { isWeb } from "../os";
 import { motion } from "./tokens";
 
 /** Android's "Remove animations", which React Native does not follow by itself. */
@@ -10,7 +11,7 @@ function ask() {
   AccessibilityInfo?.isReduceMotionEnabled?.().then(on => { none = on; }, () => {});
   AccessibilityInfo?.addEventListener?.("reduceMotionChanged", on => { none = on; });
   // A browser says yes to everybody.
-  if (Platform.OS === "web") return;
+  if (isWeb) return;
   AccessibilityInfo?.isScreenReaderEnabled?.().then(on => { spoken = on; }, () => {});
   AccessibilityInfo?.addEventListener?.("screenReaderChanged", on => { spoken = on; });
 }
@@ -19,7 +20,7 @@ export const isSpoken = () => { ask(); return spoken; };
 /** Moves a value there, on the phone's own thread. Everything that moves by itself goes through here. `done` is not for what is stopped by the next move. */
 export function glide(value: Animated.Value, toValue: number, duration: number, done?: () => void) {
   ask();
-  Animated.timing(value, { toValue, duration: none ? 0 : duration, easing: Easing?.out(Easing.cubic), useNativeDriver: Platform.OS !== "web" }).start(done && (({ finished }) => { if (finished) done(); }));
+  Animated.timing(value, { toValue, duration: none ? 0 : duration, easing: Easing?.out(Easing.cubic), useNativeDriver: !isWeb }).start(done && (({ finished }) => { if (finished) done(); }));
 }
 
 /** What fades away and comes back, and keeps its place meanwhile. */

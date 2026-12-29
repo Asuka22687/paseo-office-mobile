@@ -1,5 +1,6 @@
-import { Platform, type TextStyle, type ViewStyle } from "react-native";
+import type { TextStyle, ViewStyle } from "react-native";
 import { t } from "../core/shared/words";
+import { hasMouse, isWeb } from "./os";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 declare const localStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void } | undefined;
@@ -63,7 +64,6 @@ declare const navigator: { clipboard?: { readText(): Promise<string>; write?(ite
 declare const ClipboardItem: (new (data: Record<string, Promise<unknown>>) => unknown) | undefined;
 declare const Blob: new (parts: Uint8Array[], how: { type: string }) => unknown;
 
-export const isWeb = Platform.OS === "web";
 /** Web-only style keys (outline, userSelect, cursor, boxShadow) that React Native's types omit. */
 export const webStyle = (style: Record<string, unknown>) => style as ViewStyle & TextStyle;
 
@@ -115,10 +115,10 @@ function track() {
   document.addEventListener("keyup", (event) => (shiftDown = event.shiftKey), true);
 }
 
-/** "mouse", "pen" or "touch": the device behind the latest press. Always "touch" off the web. */
+/** "mouse", "pen" or "touch": the device behind the latest press. Off the web it is always the same one. */
 export function lastPointerType(): string {
   track();
-  return isWeb ? pointerType : "touch";
+  return isWeb ? pointerType : hasMouse ? "mouse" : "touch";
 }
 
 /** Follows a pointer that is down until it is let go, `done`, or taken away. Meanwhile a finger does not scroll. Does nothing off the web. */

@@ -4,7 +4,8 @@ import type { PluginTheme } from "../../../host/contract";
 import { useRpc } from "../../../host/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { memo, startTransition, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Animated, Image, PixelRatio, Platform, Text, View } from "react-native";
+import { Animated, Image, PixelRatio, Text, View } from "react-native";
+import { isWeb } from "../../../kit/os";
 import { inTurn, PAGE_GAP, pageAt, pageTop, pageWindow, resizeAnchor, textAt } from "./document-pages";
 import type { PanelProps } from "../../../kit/viewer/registry";
 import { useUnder } from "../../../kit/design/fold";
@@ -20,7 +21,6 @@ import { PATIENT } from "../../../kit/viewer/transfer";
 import { OPEN_MS, placesLeft } from "../../../kit/left";
 import { t } from "../../../core/shared/words";
 
-const isWeb = Platform.OS === "web";
 const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 6;
 const ZOOM_RANGE = [ZOOM_MIN, ZOOM_MAX] as const;

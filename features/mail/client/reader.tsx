@@ -1,11 +1,12 @@
 import { useAndroidBack } from "../../../kit/back";
 import type { PluginTheme } from "../../../host/contract";
 import { useRpc } from "../../../host/client";
-import { HtmlFrame, type HtmlFrameHandle, Icon } from "../../../host/ui";
+import { type HtmlFrameHandle, Icon } from "../../../host/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Floating, Float } from "../../../kit/design/float";
 import { memo, type ReactNode, useEffect, useRef, useState } from "react";
 import { Linking, ScrollView, Text, View } from "react-native";
+import { Page } from "../../../kit/page";
 import { type MailAttachment, type MailListItem, type ReplyMode, mailGetRpc, mailPictureRpc, personLabel, personName } from "../shared";
 import { under } from "../../../kit/design/menu-state";
 import { nativeColors } from "../../../kit/design/native";
@@ -221,9 +222,6 @@ function MailBody({ theme, hostId, id, page, dark, picture, setPicture, onSave }
     void next();
     void next();
   };
-  if (!HtmlFrame) {
-    return <ErrorView theme={theme} message={t("This Paseo app version can't display email bodies. Update the app.")} />;
-  }
   if (error) return <ErrorView theme={theme} message={error} />;
   return (
     <View style={{ flexGrow: 1, backgroundColor: dark ? "#1a1a1a" : "#ffffff" }}>
@@ -233,7 +231,7 @@ function MailBody({ theme, hostId, id, page, dark, picture, setPicture, onSave }
           <IconButton theme={theme} compact icon="X" label={t("Cancel")} onPress={() => setPicture(null)} />
         </View>
       )}
-      <HtmlFrame
+      <Page
         ref={frame}
         html={(dark ? DARK : "") + enlarged(reading(theme)) + page}
         autoHeight={{ min: 120, max: LONGEST }}
