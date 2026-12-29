@@ -1,2 +1,4 @@
+# The same line ends in the repository, whatever PC a file comes from.
+* text=auto
 # Git Bash refuses a script with Windows line ends.
 *.sh text eol=lf
