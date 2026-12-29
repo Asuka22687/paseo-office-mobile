@@ -34,7 +34,7 @@ function Popup({ theme, title, close, gap = 14, typing, children }: Omit<DialogP
   </Layer>;
 }
 
-export interface Answer { label: string; /** `accent` for what the dialog is there for, `danger` for what takes something away. */ tone?: "accent" | "danger"; disabled?: boolean; onPress(): void }
+interface Answer { label: string; /** `accent` for what the dialog is there for, `danger` for what takes something away. */ tone?: "accent" | "danger"; disabled?: boolean; onPress(): void }
 /** What a dialog is answered with, at its lower end. On a phone they are words, as in One UI: side by side with a line between them, or three of them one below the other. Beside a pointer they are buttons at the right. */
 export function Answers({ theme, compact = true, answers }: { theme: PluginTheme; compact?: boolean; answers: (false | undefined | Answer)[] }) {
   const c = theme.colors, paint = blockColors(c), shown = answers.filter(answer => !!answer), below = compact && shown.length > 2;

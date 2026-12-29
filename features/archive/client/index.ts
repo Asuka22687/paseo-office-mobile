@@ -5,5 +5,5 @@ import { t } from "../../../core/shared/words";
 
 export const archive: ClientFeature = { id: "archive", viewers: [
   { id: "ini", title: t("Config file"), icon: "FileText", extensions: ["ini"], Component: deferred(async () => (await import("./files")).IniPanel) },
-  { id: "archive", title: t("Archive"), icon: "FileArchive", extensions: ARCHIVE_EXTENSIONS, Component: deferred(async () => (await import("./files")).ArchivePanel) },
+  { id: "archive", menuLabel: t("View archive · Extract"), title: t("Archive"), icon: "FileArchive", extensions: ARCHIVE_EXTENSIONS, Component: deferred(async () => (await import("./files")).ArchivePanel) },
 ] };

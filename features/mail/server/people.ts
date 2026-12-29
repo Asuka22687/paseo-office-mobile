@@ -152,7 +152,7 @@ function onItsWay(word: string) {
 }
 
 /** Those the letters may mean: who has them as a whole word, whose name begins with them, then another word of theirs, then a word on its way, then any part of one. */
-export function findPeople(people: Person[], text: string): MailColleague[] {
+function findPeople(people: Person[], text: string): MailColleague[] {
   const asked = text.trim().toLowerCase(), words = wordsOf(asked), ways = words.map(onItsWay);
   if (!words.length) return [];
   const rank = (person: Person) => {

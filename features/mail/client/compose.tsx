@@ -118,7 +118,10 @@ export function MailCompose({ theme, compact, hostId, target, hidden, onClose, o
     edit({ given: start, mail: start, prepared: preparedData });
   }, [preparedData]);
 
-  const keep = (saved = savedAs(id)) => same.wrote(unlike() || saved && (unlike(saved) || told.has(id)) ? latest.current : undefined);
+  const keep = () => {
+    const saved = savedAs(id);
+    same.wrote(unlike() || saved && (unlike(saved) || told.has(id)) ? latest.current : undefined);
+  };
   useEffect(() => {
     // A draft received from another form or already on its way is not a new edit.
     if (!submitting.current && latest.current === form && form !== current()) keep();

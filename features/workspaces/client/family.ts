@@ -26,7 +26,7 @@ export function settled(jobs: readonly Job[], spaces: readonly Space[]): Job[] {
 
 const level = (job: Line) => job.state === "needs_input" ? 0 : works(job) ? 1 : job.state === "failed" ? 2 : 3;
 /** How far one is open to those under it: to all of them, to `some`, or only to those in which something goes on. */
-export type Unfolded = "all" | "some" | "work";
+type Unfolded = "all" | "some" | "work";
 /**
  * What of those under one stands in the list, and what waits behind Show more: first what asks something, then what is at work, what has failed, and at last
  * what is done. All that goes on is there, and of what is over `some` has as many as make `SHOWN`.

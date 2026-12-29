@@ -1,3 +1,4 @@
+import { folderKeys } from "../../../kit/files/keys";
 import { useRpc, useWorkspaceLayout } from "../../../host/client";
 import { copyText, Icon, useToast } from "../../../host/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -61,7 +62,7 @@ function Extract({props,version,left}:{props:PanelProps;version:string;left:numb
   const finish=useFileJob();
   const extract=useMutation({
     retry:false,mutationFn:async (to:string|undefined)=>finish(await unpack({path,version,to})),onSuccess:()=>{
-      for (const key of ["folders","folders-search"]) void queryClient.invalidateQueries({queryKey:[key,host.id]});
+      for (const queryKey of [folderKeys.listings(host.id), folderKeys.searches(host.id)]) void queryClient.invalidateQueries({ queryKey });
     },
     // The file may have changed since it was listed.
     onError:()=>void queryClient.invalidateQueries({queryKey:["archive",host.id,path]}),

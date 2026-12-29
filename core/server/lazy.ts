@@ -1,4 +1,6 @@
-import { shareReads } from "./reads";
+import type { PluginRpcContract } from "../../host/contract";
+import type { FeatureServer } from "./features";
+import { type Handler, shareReads } from "./reads";
 import { t } from "../shared/words";
 
 /** Share the first import, allow retries, and never initialize an unused feature on shutdown. */
@@ -31,8 +33,8 @@ export function lazyModule<T extends object>(load: () => Promise<T>, dispose?: (
   }
 
   // A module may have closed between a resolved import and this continuation.
-  type Handler<I, O> = (input: I) => Promise<O>;
-  function invoke<I, O>(select: (module: T) => Handler<I, O>): Handler<I, O> {
+  type AsyncHandler<I, O> = (input: I) => Promise<O>;
+  function invoke<I, O>(select: (module: T) => AsyncHandler<I, O>): AsyncHandler<I, O> {
     return async input => {
       const feature = loaded ?? await get();
       if (closed) throw new Error(t("Paseo Office is restarting. Try again shortly."));
@@ -40,9 +42,17 @@ export function lazyModule<T extends object>(load: () => Promise<T>, dispose?: (
     };
   }
 
-  function read<I, O>(select: (module: T) => Handler<I, O>) {
-    return shareReads(invoke(select));
-  }
+  return { get, close, invoke };
+}
 
-  return { get, close, read, invoke };
+/** Each row pairs a contract with a handler in the module loaded on first use. */
+export function lazyHandlers<T extends object>(server: Pick<FeatureServer, "handle">, load: () => Promise<T>, dispose?: (module: T) => void) {
+  const { get, close, invoke } = lazyModule(load, dispose);
+  function read<R extends PluginRpcContract>(rpc: R, select: (module: T) => Handler<R>) {
+    server.handle(rpc, shareReads(invoke(select)));
+  }
+  function write<R extends PluginRpcContract>(rpc: R, select: (module: T) => Handler<R>) {
+    server.handle(rpc, invoke(select));
+  }
+  return { get, close, read, write, invoke };
 }

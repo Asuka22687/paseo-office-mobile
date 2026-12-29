@@ -8,13 +8,12 @@ import { ActionBar, Badge, ListBar, ListHead, TextButton } from "../../../kit/de
 import { SearchBox } from "../../../kit/design/search";
 import { Between, Floating, useFloat } from "../../../kit/design/float";
 import { item, type Pressed } from "../../../kit/design/menu-state";
-import { evenRows } from "../../../kit/files/scroll";
 import { useListKeys } from "../../../kit/list-keys";
 import { withRetry } from "../../../kit/rpc-retry";
 import { useStable } from "../../../kit/use-stable";
 import { DiffView } from "./diff";
 import { inOrder } from "./graph";
-import { CommitHead, CommitRow, further, useGraph, useLinks } from "./history";
+import { CommitHead, CommitRow, emptyLog, further, useGraph, useLinks } from "./history";
 import { split, when } from "./model";
 import { Chip, Dialog, Item, Note, Say, useGit, useKept, usePull, Waiting } from "./ui";
 import { t } from "../../../core/shared/words";
@@ -149,14 +148,13 @@ export function HubDetail({ name, visit, select }: { name: string; visit: string
   const { host, theme, compact, wide, menu } = useGit(), query = useHub(name), { data } = query, read = useRpc(hubLogRpc), links = useLinks(), paged = compact && !wide;
   const log = useInfiniteQuery({ queryKey: ["git-hub", host, name, "log"], initialPageParam: undefined as number | undefined, staleTime: 60_000, retry: false,
     queryFn: ({ pageParam }) => withRetry(() => read({ name, ...(pageParam === undefined ? {} : { until: pageParam }) })), getNextPageParam: ({ next }) => next });
-  const commits = useMemo(() => inOrder((log.data?.pages ?? []).flatMap(page => page.commits)), [log.data]), { graph, lanes, height } = useGraph(commits);
+  const commits = useMemo(() => inOrder((log.data?.pages ?? []).flatMap(page => page.commits)), [log.data]), { graph, lanes, height, commitList } = useGraph(commits);
   const [about, setAbout] = useState(false), [above, setAbove] = useState(0), pull = usePull(() => Promise.all([query.refetch(), log.refetch()]));
   const float = useFloat(useKept("github|" + visit), about ? {} : { mark: y => { const commit = commits[Math.max(0, Math.min(commits.length - 1, Math.floor((y - above) / height)))]; return commit ? when(commit.at) : ""; } });
   const onMenu = useStable((commit: GitCommit, event: Pressed) => menu(commit.subject || commit.hash.slice(0, 7), event, [links(commit.hash, webOf(name))]));
   if (!data) return <Between><Waiting query={query} /></Between>;
   const side = compact ? 16 : 14;
-  return <FlatList {...float.list} {...pull} {...about ? {} : further(log)} style={{ flex: 1 }} data={about ? [] : commits} keyExtractor={commit => commit.hash} initialNumToRender={compact ? 12 : 24} maxToRenderPerBatch={12} windowSize={11}
-    contentContainerStyle={{ paddingTop: float.top, paddingBottom: 24 + float.bottom }} getItemLayout={evenRows(height, float.top + above)}
+  return <FlatList {...float.list} {...pull} {...about ? {} : further(log)} style={{ flex: 1 }} data={about ? [] : commits} {...commitList(float, above)}
     ListHeaderComponent={<View onLayout={({ nativeEvent: { layout } }) => setAbove(layout.height)}>
       <View style={{ padding: side, paddingBottom: data.readme ? 4 : side, gap: 12 }}>
         <View style={{ gap: 4 }}>
@@ -171,7 +169,7 @@ export function HubDetail({ name, visit, select }: { name: string; visit: string
         <TextButton {...{ theme, compact }} label="README" on={about} onPress={() => setAbout(true)} />
       </>} />}
     </View>}
-    ListEmptyComponent={about ? <View style={{ paddingHorizontal: side, paddingTop: 8 }}><Markdown>{data.readme}</Markdown></View> : !log.data ? <View style={{ height: 240 }}><Waiting query={log} /></View> : <Note icon="GitCommitHorizontal" text={t("No commits yet")} />}
+    ListEmptyComponent={about ? <View style={{ paddingHorizontal: side, paddingTop: 8 }}><Markdown>{data.readme}</Markdown></View> : emptyLog(log)}
     renderItem={({ item, index }) => <CommitRow commit={item} graph={graph?.[index]} lanes={lanes} height={height} paged={paged} selected={false} head={item.refs.some(ref => ref.current)} work={0} onPress={select} onMenu={onMenu} />} />;
 }
 const webOf = (name: string) => "https://github.com/" + name;

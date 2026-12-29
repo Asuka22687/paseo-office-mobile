@@ -210,7 +210,8 @@ async function discard(root: string, dir: string, paths: string[]): Promise<GitR
   // The committed copy comes back, except for files no commit has.
   const committed = (change: GitChange) => change.from ?? (change.index === "A" || change.work === "?" || change.work === "A" ? undefined : change.path);
   const back = found.flatMap(change => committed(change) ?? []);
-  const tracked = found.filter(change => change.work !== "?").flatMap(change => change.from ? [change.path, change.from] : [change.path]);
+  const changedPaths = ({ path, from }: GitChange) => from ? [path, from] : [path];
+  const tracked = found.filter(change => change.work !== "?").flatMap(changedPaths);
   // The staged version may be different from both HEAD and the file on disk.
   // Keep these entries and no other file's. A tree of the whole index cannot be written while there are conflicts.
   const ours = new Set(tracked), staged = found.some(change => change.index !== ".") &&
@@ -220,7 +221,7 @@ async function discard(root: string, dir: string, paths: string[]): Promise<GitR
     if ((await names(root, ["diff", "--cached", ...NAMES])).some(path => ours.has(path))) throw Error(t("Can't undo because this file was staged again."));
     await restoreIndex();
   } : undefined;
-  const undo = await replacing(root, dir, [...new Set(found.flatMap(change => change.from ? [change.path, change.from] : [change.path]))], async () => {
+  const undo = await replacing(root, dir, [...new Set(found.flatMap(changedPaths))], async () => {
     if (tracked.length) await gitOn(root, ["reset", "-q"], tracked);
     try { if (back.length) await gitOn(root, ["restore", "--worktree"], back); }
     catch (error) {
@@ -636,13 +637,16 @@ async function clone(folder: string, address: string, { signal, progress }: Step
   const label = cloneName(url);
   if (!label || /[<>"|?*\x00-\x1f]|^\.+$|[. ]$/.test(label) || RESERVED.test(label)) throw Error(t("Can't determine a folder name from that URL."));
   const target = join(folder, label);
-  if (await lstat(target).catch(() => null)) throw Error(t("A folder with that name already exists · {0}", target));
+  const checkTarget = async () => {
+    if (await lstat(target).catch(() => null)) throw Error(t("A folder with that name already exists · {0}", target));
+  };
+  await checkTarget();
   await mkdir(folder, { recursive: true });
   // Two downloads may choose the same name. A failed one must never remove the winner.
   const stage = await mkdtemp(join(folder, ".paseo-clone-"));
   try {
     await git(folder, ["clone", "--progress", "-c", "core.longpaths=true", "--", url, stage], { signal, progress, timeout: 2 * 3600_000 });
-    if (await lstat(target).catch(() => null)) throw Error(t("A folder with that name already exists · {0}", target));
+    await checkTarget();
     // A virus scanner or a synced folder reads the new files for a moment, and Windows moves no folder meanwhile.
     await patient(() => rename(stage, target), 15_000, ({ message }) => BUSY.test(message));
   } catch (error) {

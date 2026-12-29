@@ -2,6 +2,7 @@ import type { PluginTheme } from "../../host/contract";
 import type { PluginClientContext, PluginSidebarViewProps } from "../../host/client";
 import type { ComponentType } from "react";
 import type { FileAction } from "../../kit/file-actions";
+import type { FolderTab } from "../../kit/files/menu";
 import type { PageProps } from "../../kit/pages";
 import type { FarScreen } from "../../kit/pcs";
 import type { FileViewer } from "../../kit/viewer/registry";
@@ -32,6 +33,8 @@ export interface ClientFeature {
     anywhere?: boolean };
   /** The panel that each workspace starts with beside the chat. The first feature that has one is in front. */
   tab?: string;
+  /** Has that panel offered in the menu of a folder, which it is then given as `path`. */
+  folderTab?: Omit<FolderTab, "panelId">;
   /** Stands in the left sidebar in place of Paseo's list of workspaces. Each device gets it once by itself, and then has what the user chose. */
   sidebarView?: { title: string; description: string; Component: ComponentType<SidebarViewProps> };
   /** What opens files of these kinds. */

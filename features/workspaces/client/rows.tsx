@@ -58,7 +58,7 @@ const Doings = ({ doing, colors, compact }: { doing: Doing[]; colors: NativeColo
 
 const HEADS = { wants: "BellDot", busy: "Activity", pinned: "Pin", none: "MessageSquare", empty: "FolderPlus", project: "Folder" };
 /** Over the cards of a day: only the word, as it is no thing that could be opened or pulled elsewhere. */
-export const DayHead = ({ look: { colors, compact }, title }: { look: Look; title: string }) => <Text accessibilityRole="header" numberOfLines={1}
+const DayHead = ({ look: { colors, compact }, title }: { look: Look; title: string }) => <Text accessibilityRole="header" numberOfLines={1}
   style={{ fontSize: type(colors.theme, compact).small, fontWeight: "600", color: colors.foregroundMuted, paddingHorizontal: compact ? 14 : 10, paddingTop: compact ? 6 : 4, paddingBottom: compact ? 6 : 4 }}>{title}</Text>;
 /** The head of a block: pressing it folds it, and held it can be pulled elsewhere. `where` names its PC. */
 export function SectionHead({ look, section, folded, last, where, lost, onFold, onHold, onMenu, onNew }: {

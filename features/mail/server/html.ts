@@ -34,7 +34,7 @@ const addressOf = (value: string) => !/[&\0-\x20]/.test(value) ? value : value
 export const normalizeCid = (cid: string) => cid.trim().replace(/^<|>$/g, "").toLowerCase();
 
 /** The numbers of the attachments that are inline pictures, by content ID. */
-export type InlineImages = Map<string, number>;
+type InlineImages = Map<string, number>;
 
 /**
  * Writes the message anew, so that every "<" in the result begins a tag made here: known to be harmless, without

@@ -30,6 +30,12 @@ export type FileViewer = {
   id: string;
   title: string;
   icon: string;
+  /** For a Windows PC. On others these files are left to Paseo. */
+  windowsOnly?: boolean;
+  /** It leads on to the next file, and is told the order of the folder it was opened from. */
+  followSort?: boolean;
+  /** Stands in the menu of the file on a Windows PC as well, in these words. */
+  menuLabel?: string;
   extensions: readonly string[];
   Component: ComponentType<PanelProps & ViewerExtras>;
 };

@@ -1,3 +1,4 @@
+import { folderKeys } from "./keys";
 import type { PluginTheme } from "../../host/contract";
 import { useRpc } from "../../host/client";
 import { FlatList, Icon, TextInput } from "../../host/ui";
@@ -60,7 +61,7 @@ export function Picker(props: Props) {
   const moves = useRef(0);
   const make = useMutation({
     mutationFn: async () => ({ from: moves.current, made: await create({ path: here, name: name!.trim() }) }), retry: false,
-    onSuccess: ({ from, made }) => { void client.invalidateQueries({ queryKey: ["folders", host] }); if (from === moves.current) go(made); },
+    onSuccess: ({ from, made }) => { void client.invalidateQueries({ queryKey: folderKeys.listings(host) }); if (from === moves.current) go(made); },
   });
   const goDownloads = () => {
     const from = moves.current;

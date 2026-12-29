@@ -169,6 +169,12 @@ function pick(pairs: Result[]): [row: number, col: number][] {
   if (there < rows * cols && tests[0][1](null)) for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) if (tests[0][0].at(row, col) === null && agree(row, col)) found.push([row, col]);
   return found;
 }
+/** Values to total or average at the positions selected by the criteria. */
+function matchingNumbers(from: Result, pairs: Result[]) {
+  const cells = block(from);
+  return pick(pairs).map(([row, col]) => cells.at(row, col)).filter(value => typeof value === "number");
+}
+
 /** The first place of each value in a row or column, by what makes two values the same. */
 const alike = (value: Value) => typeof value === "string" ? "'" + value.toLowerCase() : typeof value === "number" ? Number(value.toPrecision(15)) : value;
 const firsts = kept(cells => {
@@ -232,6 +238,16 @@ const SINGLE: Record<string, (...given: Value[]) => Value> = {
   EDATE: (a, by) => { const [year, month, day] = dateOf(a), to = month + Math.trunc(num(by)); return Math.min(serial(year, to, day), serial(year, to + 1, 0)); },
   EOMONTH: (a, by) => { const [year, month] = dateOf(a); return serial(year, month + Math.trunc(num(by)) + 1, 0); },
 };
+/** Search the first column or row, then read the same position in the requested one. */
+function lookup(axis: "column" | "row") {
+  return (value: Result, cells: Result, index: Result, near: Result = true) => {
+    const all = block(cells), at = num(one(index)) - 1;
+    if (at >= (axis === "column" ? all.cols : all.rows)) throw NO_CELL;
+    const found = position(one(value), axis === "column" ? firstColumn(all) : firstRow(all), yes(one(near)) ? 1 : 0);
+    return axis === "column" ? all.at(found, at) : all.at(at, found);
+  };
+}
+
 /** Those that look at whole blocks. */
 const WHOLE: Record<string, (...given: Result[]) => Result> = {
   SUM: (...all) => sum(numbers(all)), AVERAGE: (...all) => average(numbers(all)), MIN: (...all) => numbers(all).reduce((a, b) => Math.min(a, b), Infinity) % Infinity || 0, MAX: (...all) => numbers(all).reduce((a, b) => Math.max(a, b), -Infinity) % Infinity || 0,
@@ -242,14 +258,14 @@ const WHOLE: Record<string, (...given: Result[]) => Result> = {
   COUNTA: (...all) => { let count = 0; for (const each of all) if (isBlock(each)) each.each(value => { if (value !== null) count++; }); else count++; return count; },
   COUNTBLANK: all => { const { rows, cols, each } = block(all); let count = rows * cols; each(value => { if (value !== null && value !== "") count--; }); return count; },
   COUNTIF: (all, by) => countIf(block(all), one(by)), COUNTIFS: (...pairs) => pairs.length === 2 ? countIf(block(pairs[0]), one(pairs[1])) : pick(pairs).length,
-  SUMIF: (all, by, from = all) => sum(pick([all, by]).map(([row, col]) => block(from).at(row, col)).filter(value => typeof value === "number")), SUMIFS: (from, ...pairs) => sum(pick(pairs).map(([row, col]) => block(from).at(row, col)).filter(value => typeof value === "number")),
-  AVERAGEIF: (all, by, from = all) => average(pick([all, by]).map(([row, col]) => block(from).at(row, col)).filter(value => typeof value === "number")),
+  SUMIF: (all, by, from = all) => sum(matchingNumbers(from, [all, by])),
+  SUMIFS: (from, ...pairs) => sum(matchingNumbers(from, pairs)),
+  AVERAGEIF: (all, by, from = all) => average(matchingNumbers(from, [all, by])),
   SUMPRODUCT: (first, ...others) => { const { rows, cols, each } = block(first); if (others.some(other => block(other).rows !== rows || block(other).cols !== cols)) throw NO_VALUE; let all = 0;
     each((value, row, col) => { all += [value, ...others.map(other => block(other).at(row, col))].reduce<number>((part, each) => part * (typeof each === "number" ? each : each instanceof Fault ? num(each) : 0), 1); }); return all; },
   AND: (...all) => truths(all).every(Boolean), OR: (...all) => truths(all).some(Boolean),
   MATCH: (value, cells, way = 1) => position(one(value), block(cells), Math.sign(num(one(way)))) + 1,
-  VLOOKUP: (value, cells, col, near = true) => { const all = block(cells), at = num(one(col)) - 1; if (at >= all.cols) throw NO_CELL; return all.at(position(one(value), firstColumn(all), yes(one(near)) ? 1 : 0), at); },
-  HLOOKUP: (value, cells, row, near = true) => { const all = block(cells), at = num(one(row)) - 1; if (at >= all.rows) throw NO_CELL; return all.at(at, position(one(value), firstRow(all), yes(one(near)) ? 1 : 0)); },
+  VLOOKUP: lookup("column"), HLOOKUP: lookup("row"),
   INDEX: (cells, row, col) => { const all = block(cells), flat = all.rows === 1 && col === undefined, r = flat ? 1 : num(one(row)), c = flat ? num(one(row)) : col === undefined ? 1 : num(one(col)); if (r < 1 || c < 1 || r > all.rows || c > all.cols) throw NO_CELL; return all.at(r - 1, c - 1); },
   ROWS: all => block(all).rows, COLUMNS: all => block(all).cols,
 };
@@ -298,7 +314,8 @@ function partOf(formula: string, [baseRow, baseCol]: [row: number, col: number],
     tokens.push(token);
   }
   let at = 0;
-  const mark = () => tokens[at]?.at(-1), take = (wanted: string) => mark() === wanted && !!++at, need = (wanted: string) => { if (!take(wanted)) throw new Error("not understood: " + formula); };
+  const mark = () => tokens[at]?.at(-1), take = (wanted: string) => mark() === wanted && !!++at;
+  const closeParen = () => { if (!take(")")) throw new Error("not understood: " + formula); };
   /** Relative places go around the end of the sheet, as from the first row to the one above. */
   const place = (dollar: string, there: number, base: number, last: number) => dollar || there > last ? () => there : (here: number) => (here - base + there + last + 1) % (last + 1);
   const cells = (sheet: string | undefined, rows: [string, string, string, string] | null, cols: [string, string, string, string] | null): Part => {
@@ -343,7 +360,7 @@ function partOf(formula: string, [baseRow, baseCol]: [row: number, col: number],
     if (top) return cells(sheet, [d7, top, d8, bottom], null);
     if (number) return plain(Number(number));
     if (name) return take("(") ? call(name.toUpperCase().replace(/^_XL(?:FN|WS)\./, "")) : called(name);
-    if (sign === "(") { const inside = level(0); need(")"); return inside; }
+    if (sign === "(") { const inside = level(0); closeParen(); return inside; }
     throw new Error("not understood: " + formula);
   };
   const called = (name: string): Part => {
@@ -355,7 +372,7 @@ function partOf(formula: string, [baseRow, baseCol]: [row: number, col: number],
   };
   const call = (name: string): Part => {
     const given: Part[] = [];
-    if (!take(")")) do given.push([",", ")"].includes(mark() ?? "") ? part(0, () => null) : level(0)); while (take(",") || (need(")"), false));
+    if (!take(")")) do given.push([",", ")"].includes(mark() ?? "") ? part(0, () => null) : level(0)); while (take(",") || (closeParen(), false));
     const by = given.reduce((all, each) => all | each.by, 0), run = (r: number, c: number) => given.map(each => each.run(r, c));
     if (name === "ROW" || name === "COLUMN") {
       const row = name === "ROW", [of] = given;

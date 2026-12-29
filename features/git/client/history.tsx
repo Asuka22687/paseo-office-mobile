@@ -78,9 +78,20 @@ export function HistoryTop({ all, setAll, ...looking }: { all: boolean; setAll(a
 export function useGraph(commits: GitCommit[], joined = true) {
   const { theme, compact, wide } = useGit(), graph = useMemo(() => joined ? layoutGraph(commits) : null, [commits, joined]);
   const lanes = useMemo(() => (graph ?? []).reduce((most, row) => Math.max(most, row.width), 1), [graph]);
-  return { graph, lanes: Math.min(wide ? 14 : compact ? 6 : 8, lanes), height: Math.round((compact ? ROW : 44) * reading(theme) * PixelRatio.getFontScale()) };
+  const height = Math.round((compact ? ROW : 44) * reading(theme) * PixelRatio.getFontScale());
+  const commitList = ({ top, bottom }: ReturnType<typeof useFloat>, above = 0) => ({
+    keyExtractor: (commit: GitCommit) => commit.hash,
+    initialNumToRender: compact ? 12 : 24, maxToRenderPerBatch: 12, windowSize: 11,
+    contentContainerStyle: { paddingTop: top, paddingBottom: 24 + bottom },
+    getItemLayout: evenRows(height, top + above),
+  });
+  return { graph, lanes: Math.min(wide ? 14 : compact ? 6 : 8, lanes), height, commitList };
 }
 type Pages = Pick<UseInfiniteQueryResult, "hasNextPage" | "isFetching" | "isFetchingNextPage" | "isFetchNextPageError" | "fetchNextPage">;
+export function emptyLog(query: Pick<UseInfiniteQueryResult, "data" | "error" | "refetch">, search?: string) {
+  if (!query.data) return <View style={{ height: 240 }}><Waiting query={query} /></View>;
+  return search ? <Note icon="SearchX" text={t("No matching commits")} /> : <Note icon="GitCommitHorizontal" text={t("No commits yet")} />;
+}
 /** What a list of commits takes to go on at its end. */
 export const further = (query: Pages) => ({ onEndReachedThreshold: 1.5, onEndReached: () => { if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError) void query.fetchNextPage(); }, ListFooterComponent: <Further query={query} /> });
 function Further({ query }: { query: Pages }) {
@@ -108,16 +119,14 @@ export function History({ all, text, selected, select }: { all: boolean; /** Wha
     const commits = (query.data?.pages ?? []).flatMap(page => page.commits).filter(commit => !seen.has(commit.hash) && !!seen.add(commit.hash));
     if (dirty) commits.unshift({ hash: WORK, parents: status.head ? [status.head] : [], author: "", at: 0, refs: [], subject: "" });
     return commits;
-  }, [query.data, dirty, status.head, search]), { graph, lanes, height } = useGraph(commits, !search);
+  }, [query.data, dirty, status.head, search]), { graph, lanes, height, commitList } = useGraph(commits, !search);
   const onMenu = useStable((commit: GitCommit, event: Pressed) => menu(commit.subject || commit.hash.slice(0, 7), event, commitMenu(commit)));
   const place = ["history", all, search].join("\n");
   const float = useFloat(useKept(place), { mark: y => { const { at = 0 } = commits[Math.max(0, Math.min(commits.length - 1, Math.floor(y / height)))] ?? {}; return at ? when(at) : ""; } });
   const keys = useListKeys({ count: compact ? 0 : commits.length, at: commits.findIndex(({ hash }) => hash === selected), open: index => select(commits[index].hash === WORK ? WORK : commits[index]), covered: !compact && !wide && selected !== null, follow: () => wide });
   return <View ref={keys.ref} style={{ flex: 1 }}>{!query.data && !compact ? <Waiting query={query} />
-      : <FlatList key={place} {...float.list} style={{ flex: 1 }} data={commits} keyExtractor={commit => commit.hash} initialNumToRender={compact ? 12 : 24} maxToRenderPerBatch={12} windowSize={11} {...pull} {...further(query)}
-        contentContainerStyle={{ paddingTop: float.top, paddingBottom: 24 + float.bottom }} keyboardShouldPersistTaps="handled"
-        getItemLayout={evenRows(height, float.top)}
-        ListEmptyComponent={!query.data ? <View style={{ height: 240 }}><Waiting query={query} /></View> : search ? <Note icon="SearchX" text={t("No matching commits")} /> : <Note icon="GitCommitHorizontal" text={t("No commits yet")} />}
+      : <FlatList key={place} {...float.list} style={{ flex: 1 }} data={commits} {...commitList(float)} {...pull} {...further(query)}
+        keyboardShouldPersistTaps="handled" ListEmptyComponent={emptyLog(query, search)}
         renderItem={({ item, index }) => <CommitRow commit={item} graph={graph?.[index]} lanes={lanes} height={height} paged={compact && !wide} selected={keys.at === index}
           head={item.hash === status.head} work={status.total} onPress={select} onMenu={onMenu} />} />}</View>;
 }

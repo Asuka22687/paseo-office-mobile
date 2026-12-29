@@ -1,3 +1,4 @@
+import { folderKeys } from "../../../kit/files/keys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -69,7 +70,7 @@ export function useWork(host: string, desk: Desk, path: string | null | undefine
   const refresh = async (files = true) => {
     await Promise.all([client.invalidateQueries({ queryKey: ["git-status", host] }),
       client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "git-diff" && queryKey[1] === host && queryKey[3] === "work" })]);
-    if (files) void client.invalidateQueries({ queryKey: ["folders", host] });
+    if (files) void client.invalidateQueries({ queryKey: folderKeys.listings(host) });
   };
   const perform = async (action: GitAction, root: string, carry?: boolean): Promise<GitResult | null> => {
     const quiet = action.type === "stage" || action.type === "unstage", before = desk.notice;

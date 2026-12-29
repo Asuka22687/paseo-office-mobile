@@ -1,3 +1,4 @@
+import { useDocumentOpen } from "../../../kit/viewer/password";
 import { LockedDocument } from "../../../kit/viewer/locked";
 import { ViewerProgress } from "../../../kit/design/progress";
 import type { PluginTheme } from "../../../host/contract";
@@ -116,11 +117,8 @@ interface Focus {
 export function DocumentPanel({ theme, layout, host, params, tab, toolsRef, onDown }: PanelProps) {
   const queryClient = useQueryClient();
   const openDocument = useRpc(documentOpenRpc);
-  const [reload, setReload] = useState(0);
+  const { reload, again, typed, lock } = useDocumentOpen(params.path, () => { returning.current = here(); });
   const { setTitle } = tab;
-  // Kept while the tab is open. It must not get into the query's key.
-  const password = useRef<{ path: string; text: string }>(undefined);
-  const typed = password.current?.path === params.path ? password.current.text : undefined;
   const query = (whole: boolean) => ({
     queryKey: ["document-open", host.id, params.path, reload, whole],
     // The PC shares one rendering between repeated opens, so asking again is cheap.
@@ -320,15 +318,13 @@ export function DocumentPanel({ theme, layout, host, params, tab, toolsRef, onDo
     requestZoom(next, viewport.width / 2, anchor.from, pageTarget.current);
   };
 
-  const again = () => { returning.current = here(); setReload((value) => value + 1); };
   // What a computer has in a row above the page, also in a narrow window, a phone finds in its menu. The rest it does with fingers.
   useImperativeHandle(toolsRef, () => doc.data ? [
     { icon: "Maximize", label: t("Fit to screen"), run: () => zoomBy(0) }, { icon: "RotateCw", label: t("Refresh"), run: again },
   ] : []);
 
   if (doc.isError) {
-    return <View style={{ flex: 1, backgroundColor: blockColors(theme.colors).ground }}><LockedDocument key={reload} theme={theme} compact={layout.compact} host={host} path={params.path} error={doc.error} tried={typed !== undefined}
-      onPassword={(text) => { password.current = { path: params.path, text }; again(); }} onRetry={again} /></View>;
+    return <View style={{ flex: 1, backgroundColor: blockColors(theme.colors).ground }}><LockedDocument key={reload} theme={theme} compact={layout.compact} host={host} path={params.path} error={doc.error} {...lock} /></View>;
   }
   const { compact } = layout, colors = theme.colors, size = type(theme, compact), muted = { fontSize: size.small, color: colors.foregroundMuted }, place = `${current + 1} / ${doc.data?.more ? "…" : pages.length}`;
   const button = (icon: string, label: string, onPress: () => void, disabled = false) =>

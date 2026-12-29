@@ -12,7 +12,8 @@ import { withRetry } from "../../../kit/rpc-retry";
 import { IconButton } from "../../../kit/design/ui";
 import { SearchBox, useFocused } from "../../../kit/design/search";
 import { useDrawings, usePickParts, usePicks } from "./drawings";
-import { About, Floated, highOf, Lead, Nothing, WcPage, PickMark, Problem } from "./ui";
+import { Float } from "../../../kit/design/float";
+import { About, highOf, Lead, Nothing, WcPage, PickMark, Problem } from "./ui";
 import { t } from "../../../core/shared/words";
 
 // History holds row positions, not query results, native views or mesh buffers. `at` is the row that was gone into.
@@ -96,7 +97,7 @@ export function BomPanel({ screen, visit, back, close, enter }: {
   const tells = { row: rowAt, pick: (first: number, last: number) => picked.span(rows.slice(first, last + 1).map(itemOf)), mark: (y: number) => rows[rowAt(y)]?.[1].slice(0, 14) ?? "" };
   return <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 5, backgroundColor: paint.ground }}>
     <WcPage theme={theme} compact={compact} host={host.id} still={!!picked.picks || focused} title={title} field={compact && field} head={head} foot={choosing.bar}>
-    <View ref={keys.ref} style={{ flex: 1 }}><Floated own={own} tells={tells}>{({ top, bottom, hold, list }) => <FlatList {...list} data={rows} windowSize={5} keyboardShouldPersistTaps="handled" style={{ flex: 1 }}
+    <View ref={keys.ref} style={{ flex: 1 }}><Float own={own} tells={tells}>{({ top, bottom, hold, list }) => <FlatList {...list} data={rows} windowSize={5} keyboardShouldPersistTaps="handled" style={{ flex: 1 }}
       getItemLayout={evenRows(height, top)}
       keyExtractor={(r, i) => r[0] + "-" + i}
       contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: (compact ? 16 : 0) + bottom }} ListEmptyComponent={problem || <Nothing theme={theme} busy={isFetching} icon={query ? "SearchX" : "Boxes"} text={isFetching ? t("Loading BOM") : !root ? t("No part number matched this drawing.") : query ? t("No match in {0} direct {0|item|items}. Deeper levels weren't searched.", all?.length ?? 0) : t("No child parts.")} />}
@@ -118,7 +119,7 @@ export function BomPanel({ screen, visit, back, close, enter }: {
             {below}
           </>}
         </BlockRow>;
-      }} />}</Floated></View>
+      }} />}</Float></View>
     </WcPage>
     {drawings.view}
   </View>;

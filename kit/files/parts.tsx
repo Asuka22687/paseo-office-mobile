@@ -3,7 +3,7 @@ import { Fragment, type ReactNode, type RefObject, useMemo, useRef, useState } f
 import { ActivityIndicator, type GestureResponderEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView as NativeScrollView,
   Text, View, type ViewStyle } from "react-native";
 import { Pressable, type PressProps } from "../design/press";
-import { blockColors, corner, hoveredOf, ink, lifted, line, raised, TOUCH, type } from "../design/look";
+import { blockColors, corner, hoveredOf, ink, line, pathPill, TOUCH, type } from "../design/look";
 import { SwipeGuard } from "../front";
 import { tip, webStyle } from "../web";
 import { contextMenuProps } from "../design/menu-state";
@@ -59,7 +59,7 @@ export function Breadcrumbs({ root, home, windows, colors, compact, onOpen, onMe
   const segments = useMemo(() => breadcrumbSegments(root, home, windows), [root, home, windows]);
   const scroller = useRef<NativeScrollView>(null), end = () => scroller.current?.scrollToEnd({ animated: false });
   // A phone has it as Samsung's My Files does: a bar of its own, with a house for where it all begins. It says where one is, and no title does.
-  if (compact) return <View style={{ flex: 1, minWidth: 0, height: TOUCH, ...lifted, borderRadius: corner.pill, overflow: "hidden", backgroundColor: raised(colors) }}>
+  if (compact) return <View style={pathPill(colors)}>
     <PillRow row={scroller} gap={0} onSize={end}>
       {segments.map(({ path, label }, index) => {
         const here = index === segments.length - 1, first = windows && !index;

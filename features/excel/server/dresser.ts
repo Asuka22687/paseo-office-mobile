@@ -9,7 +9,7 @@ import { tablesAt } from "./tables";
 // What lies under and over the looks of a sheet's cells: the styles of its tables, and what its conditional formats come to.
 
 /** The cells of a sheet as far as formulas ask about them. */
-export type Grid = Pick<Sheet, "cells" | "text" | "end">;
+type Grid = Pick<Sheet, "cells" | "text" | "end">;
 /** Values that are not in the file yet, by `keyOf` of their cell. Undefined for one that only Excel knows, once it has worked it out. */
 export type Edits = Map<number, Value | undefined>;
 export const keyOf = (row: number, col: number) => row * 16_384 + col;

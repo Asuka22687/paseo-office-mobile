@@ -93,6 +93,7 @@ export function legible(theme: PluginTheme): PluginTheme {
 }
 /** The ground of what floats over a page with nothing dimmed behind it, as One UI's menus do: a shadow and this tell it from the page. */
 export const raised = (colors: Base) => isDark(colors.surface0) ? mix(blockColors(colors).rest, colors.foreground, 0.06) : colors.surface0;
+export const pathPill = (colors: Base) => ({ flex: 1, minWidth: 0, height: TOUCH, ...lifted, borderRadius: corner.pill, overflow: "hidden", backgroundColor: raised(colors) } as const);
 /** What lies over a page while something in front of it is to be answered. */
 export const shade = ({ surface0 }: Pick<Colors, "surface0">) => `rgba(0,0,0,${isDark(surface0) ? 0.5 : 0.3})`;
 
@@ -108,7 +109,7 @@ export const ground = (color: string) => readable(color, "#000000", ["#ffffff"])
  */
 export const blockOf = (compact: boolean) => compact ? { outer: 16, inner: 4, gap: 2, apart: 10, edge: 10 } : { outer: 10, inner: 3, gap: 1, apart: 6, edge: 6 };
 /** `ground` is a page or a window over it, `rest` a card on it, `over` its row under a finger or pointer, `on` the one that is open or picked, and `fill` a field or button on whatever is below it. */
-export interface Paint { ground: string; rest: string; over: string; on: string; fill: string }
+interface Paint { ground: string; rest: string; over: string; on: string; fill: string }
 /** A light page is white, as Paseo's windows are, and the few cards on it are gray. */
 export function blockColors(colors: Base): Paint {
   const key = keyOf(colors), known = paints.get(key);

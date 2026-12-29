@@ -1,8 +1,6 @@
 import { useSettings } from "../host/client";
 import { useRef, useState } from "react";
 
-const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
-
 /** Settings that are changed often, by one screen. A change shows at once and is stored behind it, one after another. Null until they were read. */
 export function useStored<Schema extends { parse(values: unknown): unknown }>(definition: Parameters<typeof useSettings>[0] & { schema: Schema }) {
   type Values = ReturnType<Schema["parse"]>;
@@ -20,7 +18,7 @@ export function useStored<Schema extends { parse(values: unknown): unknown }>(de
       if (now.current !== values || known.status !== "ready" || await known.save(values as Parameters<typeof known.save>[0], known.revision)) return;
       // Paseo takes no change of an older reading: this one was made before the last was drawn.
       await known.reload();
-      await pause(100);
+      await new Promise<void>(done => setTimeout(done, 100));
     }
   }
   return {

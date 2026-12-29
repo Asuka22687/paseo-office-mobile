@@ -149,7 +149,7 @@ function useInside(talks: readonly Talk[], pcs: readonly Pc[]): Inside {
 }
 
 /** All there is to show, of all PCs. */
-export interface Board { pcs: Pc[]; spaces: Space[]; projects: Project[]; /** What works in the workspaces and has none of its own. */ jobs: Job[] }
+interface Board { pcs: Pc[]; spaces: Space[]; projects: Project[]; /** What works in the workspaces and has none of its own. */ jobs: Job[] }
 /**
  * Paseo tells of its workspaces one at a time, and of a list only which there are. Grouped by everything that is shown of them they come
  * with it, and this draws again only when something of that has changed.

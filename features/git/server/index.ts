@@ -1,20 +1,20 @@
 import type { FeatureServer, ServerFeature } from "../../../core/server/features";
-import { lazyModule } from "../../../core/server/lazy";
+import { lazyHandlers } from "../../../core/server/lazy";
 import * as api from "../shared";
 
 function register(server: FeatureServer) {
-  const { read, invoke, close } = lazyModule(() => import("./api"), git => git.closeGit());
-  server.handle(api.gitStatusRpc, read(m => m.gitStatus));
-  server.handle(api.gitLogRpc, read(m => m.gitLog));
-  server.handle(api.gitDiffRpc, read(m => m.gitDiff));
-  server.handle(api.gitActionRpc, invoke(m => m.gitAction));
-  server.handle(api.gitJobRpc, read(m => m.gitJob));
-  server.handle(api.gitCancelRpc, invoke(m => m.gitCancel));
-  server.handle(api.gitPlacesRpc, read(m => m.gitPlaces));
-  server.handle(api.hubListRpc, read(m => m.hubList));
-  server.handle(api.hubViewRpc, read(m => m.hubView));
-  server.handle(api.hubLogRpc, read(m => m.hubLog));
-  server.handle(api.hubDiffRpc, read(m => m.hubDiff));
+  const { read, write, close } = lazyHandlers(server, () => import("./api"), git => git.closeGit());
+  read(api.gitStatusRpc, m => m.gitStatus);
+  read(api.gitLogRpc, m => m.gitLog);
+  read(api.gitDiffRpc, m => m.gitDiff);
+  write(api.gitActionRpc, m => m.gitAction);
+  read(api.gitJobRpc, m => m.gitJob);
+  write(api.gitCancelRpc, m => m.gitCancel);
+  read(api.gitPlacesRpc, m => m.gitPlaces);
+  read(api.hubListRpc, m => m.hubList);
+  read(api.hubViewRpc, m => m.hubView);
+  read(api.hubLogRpc, m => m.hubLog);
+  read(api.hubDiffRpc, m => m.hubDiff);
   return close;
 }
 export const git: ServerFeature = { id: "git", register };

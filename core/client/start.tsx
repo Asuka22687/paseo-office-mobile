@@ -2,6 +2,7 @@ import type { PluginClientContext, PluginScreenProps, PluginSurfaceProps } from 
 import { View } from "react-native";
 import { LEAVE } from "../../kit/escape";
 import { addFileActions } from "../../kit/file-actions";
+import { folderTabs } from "../../kit/files/menu";
 import { placed, SwipeGuard, useInFront } from "../../kit/front";
 import { FullScreen } from "../../kit/inside/full-screen";
 import { usePage } from "../../kit/pages";
@@ -34,9 +35,10 @@ const pageScreen = (initial: string, title: string, pages: ClientFeature[]) => p
 
 /** Everything the plugin adds to the app: what the features of the list have, in their order. */
 export function start(client: PluginClientContext, list: ClientFeature[]) {
-  for (const { viewers = [], fileActions = [], farScreen } of list) {
+  for (const { viewers = [], fileActions = [], tab, folderTab, farScreen } of list) {
     addViewers(viewers);
     addFileActions(fileActions);
+    if (tab && folderTab) folderTabs.push({ panelId: tab, ...folderTab });
     if (farScreen) addFarScreen(farScreen);
   }
   client.addAction({ id: LEAVE, title: t("Close menu · Clear selection"), context: "workspace" });

@@ -4,8 +4,8 @@ import { Fragment, type ReactNode, useRef, useState } from "react";
 import { ActivityIndicator, PixelRatio, type ScrollView as NativeScrollView, Text, type TextStyle, View } from "react-native";
 import { Pressable } from "../../../kit/design/press";
 import { PillRow } from "../../../kit/files/parts";
-import { Floating, type Tells, useFloat } from "../../../kit/design/float";
-import { corner, Group, ink, lifted, line, ListRow, raised, reading, Tile, TOUCH, type as sizes } from "../../../kit/design/look";
+import { Floating } from "../../../kit/design/float";
+import { corner, Group, ink, line, ListRow, pathPill, reading, Tile, TOUCH, type as sizes } from "../../../kit/design/look";
 import { usePcs } from "../../../kit/pcs";
 import { friendlyError } from "../../../kit/rpc-retry";
 import { TransferBar, useTransfers } from "../../../kit/transfers";
@@ -27,8 +27,6 @@ export function WcPage({ host, list, ...page }: Omit<Parameters<typeof Floating>
   const [own] = useState(() => "windchill " + ++pages), transfers = useTransfers(host);
   return <Floating {...page} list={list ?? own} lines={page.compact && <TransferBar theme={page.theme} transfers={transfers} />} />;
 }
-/** The list in such a page, which only what stands in there is told of its bars. */
-export const Floated = <Own extends object>({ own, tells, children }: { own?: Own; tells?: Tells; children(float: ReturnType<typeof useFloat<Own>>): ReactNode }) => children(useFloat(own, tells));
 
 /** The way to the folder. On a phone it is a bar as that of the folders, with a house for where it all begins. */
 export function Trail({ theme, compact, trail, go }: { theme: PluginTheme; compact: boolean; trail: Crumb[]; go(trail: Crumb[]): void }) {
@@ -43,7 +41,7 @@ export function Trail({ theme, compact, trail, go }: { theme: PluginTheme; compa
       </Pressable>
     </Fragment>;
   });
-  return compact ? <View style={{ flex: 1, minWidth: 0, height: TOUCH, ...lifted, borderRadius: corner.pill, overflow: "hidden", backgroundColor: raised(c) }}><PillRow row={row} gap={0} onSize={end}>{crumbs}</PillRow></View> :
+  return compact ? <View style={pathPill(c)}><PillRow row={row} gap={0} onSize={end}>{crumbs}</PillRow></View> :
     <ScrollView ref={row} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={end} contentContainerStyle={{ alignItems: "center" }}>{crumbs}</ScrollView>;
 }
 

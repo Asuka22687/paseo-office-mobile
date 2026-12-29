@@ -1,3 +1,4 @@
+import { folderKeys } from "../../../kit/files/keys";
 import { type PluginTab, useTabState } from "../../../host/client";
 import { useToast } from "../../../host/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -130,7 +131,7 @@ export function useFolder({ host, workspaceId, tab, params, revision, workspaceD
   }, [revision, params.path, params.show]);
 
   // Until sizes and dates have come, the names that are known already stand there.
-  const listing = useQuery({ ...listingQuery(root, showHidden, sort), placeholderData: () => client.getQueryData<Listing>(["folders", host, root, showHidden, false]) });
+  const listing = useQuery({ ...listingQuery(root, showHidden, sort), placeholderData: () => client.getQueryData<Listing>(folderKeys.listing(host, root, showHidden, false)) });
   const { data, isFetching, isPending } = listing, rows = useMemo(() => {
     if (!data) return [];
     // This PC keeps the daemon's order: drives first, then network folders.

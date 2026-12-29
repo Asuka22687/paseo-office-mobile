@@ -82,7 +82,7 @@ const NONE = "none:";
 export const newest = (a: Line, b: Line) => b.used - a.used || compareNames(a.title, b.title) || (a.key < b.key ? -1 : 1);
 
 /** Those that were given a place have it. Above them is only what was used since, newest first, and the others are below. */
-export function inPlace(spaces: Space[], placed?: Placed): Space[] {
+function inPlace(spaces: Space[], placed?: Placed): Space[] {
   const sorted = [...spaces].sort(newest);
   if (!placed) return sorted;
   const own = new Set(placed.keys), known = new Map(sorted.map(space => [space.key, space])), others = sorted.filter(({ key }) => !own.has(key));
@@ -116,7 +116,7 @@ export function variant<Name extends keyof One, One extends Line = Space>() {
     return next;
   };
 }
-export const inState = variant<"state">();
+const inState = variant<"state">();
 const withJobs = variant<"jobs">();
 /** As it is known now: what a PC said before it was lost need not be true any more, and nothing can be answered there. */
 export const heard = (space: Space, lost: (host: string) => boolean) => space.state === "done" || !lost(space.host) ? space : inState(space, { state: "done" });

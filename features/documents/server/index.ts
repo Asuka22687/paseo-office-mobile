@@ -2,13 +2,13 @@ import type { FeatureServer, ServerFeature } from "../../../core/server/features
 import { onShown } from "../../../core/server/files/shown";
 import { readyOffice } from "../../../core/server/office/runner";
 import { DOCUMENT_EXTENSIONS, extensionOf, PDF_EXTENSIONS, SLIDE_EXTENSIONS, WORD_EXTENSIONS } from "../../../core/shared/file-types";
-import { lazyModule } from "../../../core/server/lazy";
+import { lazyHandlers } from "../../../core/server/lazy";
 import { documentOpenRpc, documentPageRpc } from "../shared";
 
 function register(server: FeatureServer) {
-  const { get, read, close } = lazyModule(() => import("./documents"), documents => documents.closeDocuments());
-  server.handle(documentOpenRpc, read(m => m.documentOpen));
-  server.handle(documentPageRpc, read(m => m.documentPage));
+  const { get, read, close } = lazyHandlers(server, () => import("./documents"), documents => documents.closeDocuments());
+  read(documentOpenRpc, m => m.documentOpen);
+  read(documentPageRpc, m => m.documentPage);
   const quiet = onShown((files, named) => {
     const of = (extensions: string[]) => files.filter(file => extensions.includes(extensionOf(file)));
     // One in a folder may come from anywhere, so Office opens none of them before somebody asks for it.

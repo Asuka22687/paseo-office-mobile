@@ -1,3 +1,4 @@
+import { folderKeys } from "./keys";
 import { useRpc } from "../../host/client";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -42,7 +43,7 @@ export function useFolderSearch({ host, root, query, enabled, showHidden, sort, 
   }, [wanted, asked]);
 
   const result = useQuery({
-    queryKey: ["folders-search", host, root, asked, showHidden, sort, descending, only, limit, stopped],
+    queryKey: [...folderKeys.searches(host), root, asked, showHidden, sort, descending, only, limit, stopped],
     queryFn: () => {
       const mode = stopped ? "stop" as const : again.current ? "again" as const : undefined;
       again.current = false;

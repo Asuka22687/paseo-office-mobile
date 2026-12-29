@@ -157,18 +157,21 @@ const VIEWS = {
   top: [0, Math.PI / 2], bottom: [0, -Math.PI / 2],
 };
 
+/** Move in the plane of the target by the offset from the center of the stage, or its inverse. */
+function stageOffset(point, x, y, direction) {
+  const a = axes(view.q);
+  const dx = direction * (x - size.width/2) / view.scale, dy = direction * (size.height/2 - y) / view.scale;
+  return point.map((v, i) => v + dx*a.r[i] + dy*a.u[i]);
+}
+
 /** The world point under a stage point, level with the target. */
 function pointAt(x, y) {
-  const a = axes(view.q);
-  const dx = (x - size.width/2) / view.scale, dy = (size.height/2 - y) / view.scale;
-  return view.target.map((v, i) => v + dx*a.r[i] + dy*a.u[i]);
+  return stageOffset(view.target, x, y, 1);
 }
 
 /** The target that puts a world point at a stage point, even with an asymmetric toolbar. */
 function targetAt(point, x, y) {
-  const a = axes(view.q);
-  const dx = (x - size.width/2) / view.scale, dy = (size.height/2 - y) / view.scale;
-  return point.map((v, i) => v - dx*a.r[i] - dy*a.u[i]);
+  return stageOffset(point, x, y, -1);
 }
 
 /** The user moved the picture: it no longer turns around the old point or follows the stage's size. */

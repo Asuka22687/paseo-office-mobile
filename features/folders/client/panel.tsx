@@ -1,3 +1,4 @@
+import { folderKeys } from "../../../kit/files/keys";
 import { FILE_PANEL, openExternalUrl, type PluginWorkspacePanelProps, useActionHandler, useActionScope, useRpc, useWorkspace, useWorkspaceLayout } from "../../../host/client";
 import { copyText, Icon, ScrollView, useToast } from "../../../host/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,6 +23,7 @@ import { canShare } from "../../../kit/inside/share";
 import { useToChat } from "../../../kit/to-chat";
 import { useInFront } from "../../../kit/front";
 import { useStable } from "../../../kit/use-stable";
+import { attachment, folderTabs } from "../../../kit/files/menu";
 import { type FileAction, useFileActions } from "../../../kit/file-actions";
 import { viewerFor } from "../../../kit/viewer/registry";
 import { isAndroid } from "../../../kit/os";
@@ -102,11 +104,11 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
         if (target.directory) return openRoot(target.path);
         path = target.path;
       }
-      const viewer = plain ? undefined : viewerFor(extensionOf(path))?.id,
-        panelId = !viewer || viewer === "photo" && !windows ? FILE_PANEL : viewer;
+      const viewer = plain ? undefined : viewerFor(extensionOf(path)),
+        panelId = !viewer || viewer.windowsOnly && !windows ? FILE_PANEL : viewer.id;
       workspaceLayout.open({ panelId, params: { path: nativePath(path, windows),
         ...(isAndroid && panelId !== FILE_PANEL ? { folderTab: tab.id, chat } : {}),
-        ...(panelId === "photo" ? { sort: sort + (descending ? " desc" : "") } : {}) } },
+        ...(viewer?.followSort && panelId !== FILE_PANEL ? { sort: sort + (descending ? " desc" : "") } : {}) } },
       beside ? { placement: { type: "beside" } } : undefined);
     } catch (error) { if (request === now.navigation) fail(error); }
   };
@@ -178,16 +180,12 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
     toast.show(t("Opening project"));
     openProject.mutate(path);
   });
-  const gitItem = (path: string) => item("git", t("Open in Git"), "GitBranch", () => {
-    try { workspaceLayout.open({ panelId: "git", params: { path } }); } catch (error) { fail(error); }
-  });
   /** "Open in <editor>" for a folder, or null when this app cannot open editors on the host. */
   const editorItem = (path: string) => {
     const editor = readEditor(host, workspace?.projectId ?? null);
     return editor && item("editor", t("Open in {0}", editor.label), "ExternalLink", () =>
       void (editor.url ? openExternalUrl(editor.url(path)) : openLocal({ editorId: editor.id, path: nativePath(path, windows) })).catch(fail));
   };
-  const recentItems = (icon: string) => state.recent.map(path => item(path, displayPath(path, home, windows), icon, () => openRoot(path)));
 
   // Paseo's read-only file actions in its order and groups, plus what this plugin does.
   /** What is done with one of them now and then, and what is known of it. */
@@ -196,7 +194,9 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
     const project = isFolder && !isServerPath(path) && projectItem(path);
     const openers: Lines = isFolder ? [
       editorItem(path),
-      gitItem(path),
+      ...folderTabs.map(({ panelId, label, icon }) => item(panelId, label, icon, () => {
+        try { workspaceLayout.open({ panelId, params: { path } }); } catch (error) { fail(error); }
+      })),
       item("pin", pinned ? t("Remove from Quick access") : t("Pin to Quick access"), pinned ? "PinOff" : "Pin", () => {
         update({ pins: pinned ? pins.filter(pin => pin !== path) : [path, ...pins] });
         // A phone has them on another page.
@@ -215,7 +215,7 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
     ];
     // The path above the list names folders without saying what else is known of them.
     if (!name || virtual && !searching) return [[project, ...openers], reference];
-    if (windows && viewer?.id === "archive") openers.unshift(item("archive", t("View archive · Extract"), "FileArchive", () => openFile(path)));
+    if (windows && viewer?.menuLabel) openers.unshift(item(viewer.id, viewer.menuLabel, viewer.icon, () => openFile(path)));
     return [[project, !isFolder && canShare() && item("share", t("Share"), "Share2", () => void transfers.share(path)), windows && !isFolder && canPreview(name) && ask("preview", t("Preview"), "Eye", entry), ...openers], [...reference, ask("properties", t("Properties"), "Info", entry)]];
   };
   const ask = (kind: DialogAction["kind"], label: string, icon: string, entry: FolderEntry) => item(kind, label, icon, () => setDialog({ kind, entries: [entry] }));
@@ -223,13 +223,14 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
   const entryMenu = (entry: FolderEntry): Lines[] => {
     const { path, name } = entry, isFolder = entry.kind === "directory", own = windows && changeable(entry), more = moreOf(entry);
     if (!name || virtual && !searching) return more;
+    const send = attachment(path, attach.mutate);
     return [
       [{ ...item("open", t("Open"), isFolder ? "FolderOpen" : "ExternalLink", () => isFolder ? openRoot(path) : openFile(path)), keys: "Enter" }, !isFolder && item("side", t("Open to the side"), "ArrowRightToLine", () => openFile(path, true))],
       [
         windows && item("copy-to", t("Copy to folder"), "CopyPlus", () => setPicker({ mode: "copy", entries: [entry] })),
         own && item("move-to", t("Move to folder"), "FolderInput", () => setPicker({ mode: "move", entries: [entry] })),
         own && { ...ask("rename", t("Rename"), "PencilLine", entry), action: "folders.rename" },
-        item("chat", t("Attach to AI chat"), "MessageSquarePlus", () => attach.mutate([path])),
+        item(send.id, send.label, send.icon, send.run),
         ...isFolder ? [] : fileActions.map(action => item(action.label, action.label, action.icon, () => act(action, [path]))),
       ],
       [item("pick", t("Select multiple"), "ListChecks", () => togglePick(entry)), ...more[0]],
@@ -242,8 +243,10 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
   const canPaste = windows && !!listing.data && !virtual;
   const newFolder = item("create", t("New folder"), "FolderPlus", () =>
     setDialog({ kind: "create", entries: [itself(root)] }));
-  const onRecent = (event: GestureResponderEvent) =>
-    showMenu(t("Recent folders"), under(event), [state.recent.length ? recentItems("Folder") : [item("none", t("No recent folders"), "History", () => {})]]);
+  const onRecent = (event: GestureResponderEvent) => {
+    const items = state.recent.map(path => item(path, displayPath(path, home, windows), "Folder", () => openRoot(path)));
+    showMenu(t("Recent folders"), under(event), [items.length ? items : [item("none", t("No recent folders"), "History", () => {})]]);
+  };
   /** A folder that is not in a list, as the one that is open. */
   const itself = (path: string) => ({ name: "", path, kind: "directory" as const, size: 0, modifiedAt: 0 });
   const hiddenLabel = state.showHidden ? t("Hide hidden files") : t("Show hidden files"), toggleHidden = () => update({ showHidden: !state.showHidden });
@@ -290,12 +293,12 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
   };
   const refresh = async (throwOnError = false) => {
     if (searching) search.again();
-    await Promise.all(["folder-thumb", "folders"].map(name => queryClient.invalidateQueries({ queryKey: [name, host] }, { throwOnError })));
+    await Promise.all([folderKeys.thumbnails(host), folderKeys.listings(host)].map(queryKey => queryClient.invalidateQueries({ queryKey }, { throwOnError })));
   };
   // Files change while the user is elsewhere, as by the AI in the chat. What is behind another tab stays as it was drawn.
   const away = useRef(false);
   useEffect(() => {
-    if (inFront && away.current) for (const name of ["folder-thumb", "folders"]) void queryClient.refetchQueries({ queryKey: [name, host], type: "active", stale: true });
+    if (inFront && away.current) for (const queryKey of [folderKeys.thumbnails(host), folderKeys.listings(host)]) void queryClient.refetchQueries({ queryKey, type: "active", stale: true });
     away.current = !inFront;
   }, [inFront]);
   // Only a pull of the finger shows its sign, not every look at the folder. A list that could not be read again says so.
@@ -398,11 +401,12 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
     field={searchBox} onDown={compact ? undefined : keys.focus} action={compact ? undefined : "folders.find"} />;
   const choosing = { theme, count: picked.length, clear: unpick, all: () => pick((searching ? matchRows : rows).filter(row => !row.place).map(row => row.entry)) };
   const order = <SortButtons theme={theme} compact={compact} label={sort === "modified" ? t("Date") : SORT_LABELS[sort]} down={descending} onPress={onOrder} onTurn={turn} />;
+  const breadcrumbs = { root, home, windows, colors, onOpen: (path: string) => path !== root && void openRoot(path) };
   const heading = compact && (picking ? <PickHeader {...choosing} from={title}>
       {picked.length === 1 && windows && changeable(picked[0]) && <IconButton theme={theme} compact icon="PencilLine" label={t("Rename")} onPress={() => setDialog({ kind: "rename", entries: picked })} />}
       <IconButton theme={theme} compact icon="EllipsisVertical" label={t("Selected items menu")} onPress={onPicked} />
     </PickHeader> : !searchShown && <View style={{ ...horizontal, gap: 8, minHeight: HEAD, paddingHorizontal: blockOf(true).edge }}>
-      <Breadcrumbs compact root={root} home={home} windows={windows} colors={colors} onOpen={path => path !== root && void openRoot(path)} />
+      <Breadcrumbs compact {...breadcrumbs} />
       <Pills theme={theme}>
         <IconButton theme={theme} compact icon="Search" label={t("Search")} onPress={() => setFinding(true)} />
         <IconButton theme={theme} compact icon="EllipsisVertical" label={t("Folder menu")} onPress={onFolderActions} />
@@ -411,7 +415,7 @@ export function FoldersPanel({ theme, layout: { compact }, host: { id: host }, w
   const top = compact ? suggesting && <RecentSearches theme={theme} searches={searches} onPress={find} /> : <>
     <View style={{ ...horizontal, height: 36, flexShrink: 0, paddingHorizontal: blockOf(compact).edge }}>
       {tool("ArrowLeft", t("Back"), () => goBack(), !spots.length)}{tool("ArrowRight", t("Forward"), () => goForward(), !state.forward?.length)}{tool(steps[0].icon, steps[0].label, steps[0].onPress, steps[0].disabled)}
-      <View style={{ flex: 1, minWidth: 0 }}>{segments.length > 0 && <Breadcrumbs root={root} home={home} windows={windows} colors={colors} onOpen={path => path !== root && void openRoot(path)} onMenu={onPlaceMenu} />}</View>
+      <View style={{ flex: 1, minWidth: 0 }}>{segments.length > 0 && <Breadcrumbs {...breadcrumbs} onMenu={onPlaceMenu} />}</View>
       {tool(refreshing ? null : "EllipsisVertical", t("Folder menu"), onFolderActions)}
     </View>
     <View style={{ ...horizontal, paddingHorizontal: blockOf(compact).edge }}>

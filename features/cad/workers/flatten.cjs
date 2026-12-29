@@ -335,6 +335,9 @@ const bulgeArc = (a, b, bulge, chord) => {
   return { cx, cy, radius: Math.abs(radius), start: Math.atan2(a.y - cy, a.x - cx) };
 };
 
+/** A spline's control points belong to its frame, not the drawn path. */
+const drawnVertex = (vertex) => !(vertex.flag & 16);
+
 /** Points along a polyline's segment without its end, each with the direction to the left of it: [x, y, left x, left y]. */
 const alongSegment = (a, b, bulge) => {
   const chord = Math.hypot(b.x - a.x, b.y - a.y);
@@ -773,14 +776,14 @@ function flatten(db) {
     },
     POLYLINE2D(entity, ctx) {
       // Spline-fit and curve-fit polylines keep their frame's control points; those are not drawn. The height is that of the whole.
-      const vertices = (entity.vertices ?? []).filter((vertex) => !(vertex.flag & 16)).map((vertex) => ({ ...vertex, z: 0 }));
+      const vertices = (entity.vertices ?? []).filter(drawnVertex).map((vertex) => ({ ...vertex, z: 0 }));
       drawPolyline(withOcs(ctx.m, entity), styleOf(entity, ctx), vertices, { closed: (entity.flag & 1) !== 0, width: entity.width });
     },
     POLYLINE3D(entity, ctx) {
       const style = styleOf(entity, ctx);
       const flag = Number(entity.flag) || 0;
       const all = entity.vertices ?? [];
-      if (!(flag & 64)) return drawPolyline(ctx.m, style, all.filter((vertex) => !(vertex.flag & 16)), { closed: (flag & 1) !== 0, isCurved: false });
+      if (!(flag & 64)) return drawPolyline(ctx.m, style, all.filter(drawnVertex), { closed: (flag & 1) !== 0, isCurved: false });
       // Polyface mesh: corner vertices, then faces that index them.
       const corners = all.filter((vertex) => vertex.flag & 128 && vertex.flag & 64);
       for (const face of all) {
@@ -797,7 +800,7 @@ function flatten(db) {
       const style = styleOf(entity, ctx);
       const flag = Number(entity.flag) || 0;
       // A smoothed one has more points than its frame, which is not drawn.
-      const points = (entity.vertices ?? []).filter((vertex) => !(vertex.flag & 16));
+      const points = (entity.vertices ?? []).filter(drawnVertex);
       const [rows, columns] = flag & 4 ? entity.density : entity.size;
       if (!(rows * columns > 1) || points.length < rows * columns) return skip("POLYMESH");
       for (let row = 0; row < rows; row++) mesh(ctx.m, style, points.slice(row * columns, (row + 1) * columns), flag & 32);

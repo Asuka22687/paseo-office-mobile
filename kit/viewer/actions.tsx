@@ -10,6 +10,7 @@ import { Picker } from "../files/picker";
 import { showFolders } from "../files/show";
 import { useFileActions } from "../file-actions";
 import { canShare } from "../inside/share";
+import { attachment } from "../files/menu";
 import { useToChat } from "../to-chat";
 import { type FileTool, type PanelProps, toolLines } from "./registry";
 import { t } from "../../core/shared/words";
@@ -26,7 +27,7 @@ export function FileActions({ props, path, tools, menu, setMenu }: { props: Pane
   const actions: FileTool[] = [
     ...canShare() ? [{ icon: "Share2", label: t("Share"), run: () => void transfers.share(own) }] : [],
     { icon: "Copy", label: t("Copy to folder##2"), run: () => { setCopying(path); setMenu("copy"); } },
-    { icon: "MessageSquarePlus", label: t("Attach to AI chat"), run: () => attach.mutate([own]) },
+    attachment(own, attach.mutate),
     ...offered.map(({ icon, label, run }) => ({ icon, label, run: () => run([own], host.id, page => openScreen({ screenId: page })) })),
     { icon: "FolderOpen", label: t("Open containing folder"), run: () => folder(parentOf(own), own) },
   ];

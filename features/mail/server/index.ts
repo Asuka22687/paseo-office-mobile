@@ -1,5 +1,5 @@
 import * as api from "../shared";
-import { lazyModule } from "../../../core/server/lazy";
+import { lazyHandlers } from "../../../core/server/lazy";
 import { shareReads } from "../../../core/server/reads";
 import type { FeatureServer, ServerFeature } from "../../../core/server/features";
 import { outlookNote } from "./note";
@@ -7,7 +7,7 @@ import { mailLayout, mailSaveLayout } from "./layout";
 
 const stop = (mail: typeof import("./rpc")) => { mail.stopOutlook(); mail.forgetPeople(); };
 export function registerMail(server: FeatureServer) {
-  const { read, invoke, close } = lazyModule(async () => {
+  const { read, write, invoke, close } = lazyHandlers(server, async () => {
     const mail = await import("./rpc");
     // Not while a mail is being saved or sent in Outlook.
     server.onDisable(() => stop(mail), true);
@@ -15,22 +15,22 @@ export function registerMail(server: FeatureServer) {
   }, stop);
   server.handle(api.mailLayoutRpc, mailLayout);
   server.handle(api.mailSaveLayoutRpc, mailSaveLayout);
-  server.handle(api.mailPoliciesRpc, read(m => m.mailPolicies));
-  server.handle(api.mailPeopleRpc, read(m => m.mailPeople));
-  server.handle(api.mailStatusRpc, read(m => m.mailStatus));
-  server.handle(api.mailFoldersRpc, read(m => m.mailFolders));
-  server.handle(api.mailListRpc, read(m => m.mailList));
-  server.handle(api.mailImageRpc, read(m => m.mailImage));
-  server.handle(api.mailPictureRpc, read(m => m.mailPicture));
+  read(api.mailPoliciesRpc, m => m.mailPolicies);
+  read(api.mailPeopleRpc, m => m.mailPeople);
+  read(api.mailStatusRpc, m => m.mailStatus);
+  read(api.mailFoldersRpc, m => m.mailFolders);
+  read(api.mailListRpc, m => m.mailList);
+  read(api.mailImageRpc, m => m.mailImage);
+  read(api.mailPictureRpc, m => m.mailPicture);
   // Reading a message can mark it read. Never merge it with another request.
-  server.handle(api.mailGetRpc, invoke(m => m.mailGet));
+  write(api.mailGetRpc, m => m.mailGet);
   const save = invoke(m => m.mailAttachment), preview = shareReads(save);
   server.handle(api.mailAttachmentRpc, input => input.to ? save(input) : preview(input));
-  server.handle(api.mailPrepareRpc, invoke(m => m.mailPrepare));
-  server.handle(api.mailSendRpc, invoke(m => m.mailSend));
-  server.handle(api.mailAwayRpc, invoke(m => m.mailAway));
-  server.handle(api.mailArrangeRpc, invoke(m => m.mailArrange));
-  server.handle(api.mailSyncRpc, invoke(m => m.mailSync));
+  write(api.mailPrepareRpc, m => m.mailPrepare);
+  write(api.mailSendRpc, m => m.mailSend);
+  write(api.mailAwayRpc, m => m.mailAway);
+  write(api.mailArrangeRpc, m => m.mailArrange);
+  write(api.mailSyncRpc, m => m.mailSync);
   return close;
 }
 export const mail: ServerFeature = { id: "mail", register: registerMail, note: outlookNote };

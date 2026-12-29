@@ -29,7 +29,8 @@ import { TransferBar, useTransfers } from "../../../kit/transfers";
 import { SearchBox, useFocused } from "../../../kit/design/search";
 import { RecentSearches, useRecent } from "../../../kit/recent";
 import { useDrawings, usePickParts, usePicks } from "./drawings";
-import { About, Floated, highOf, Lead, Nothing, WcPage, Problem, Trail } from "./ui";
+import { Float } from "../../../kit/design/float";
+import { About, highOf, Lead, Nothing, WcPage, Problem, Trail } from "./ui";
 import { monthDay } from "../../../core/shared/dates";
 import { t } from "../../../core/shared/words";
 
@@ -278,7 +279,7 @@ const Browser = memo(function Browser({ screen: props, browsing, beside, selecte
   return (
     <View style={{ flex: 1 }}>
       <WcPage theme={theme} compact={compact} host={host.id} list={listName} still={!!picked.picks || focused} head={head} foot={choosing.bar}>
-        <View ref={keys.ref} style={{ flex: 1 }}><Floated own={kept} tells={tells}>{({ top, bottom, hold, list }) =>
+        <View ref={keys.ref} style={{ flex: 1 }}><Float own={kept} tells={tells}>{({ top, bottom, hold, list }) =>
           <FlatList key={listKey} {...list} contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: (compact ? 16 : 0) + bottom }} data={lines} keyboardShouldPersistTaps="handled" windowSize={7}
             onEndReached={() => { if (hiddenRows && !found.isFetching) setMore({ q, limit: limit * 5 }); }}
             ListHeaderComponent={above}
@@ -288,7 +289,7 @@ const Browser = memo(function Browser({ screen: props, browsing, beside, selecte
               busy ? t("Loading folder\nThis may take a few minutes the first time.") : t("This folder is empty.")}
               actions={[eachOf(q).length > 0 && { label: t("Search {0} {0|part number|part numbers}", eachOf(q).length), onPress: () => type("=" + eachOf(q).join(",")) }]} />}
             ListFooterComponent={cut ? <Text style={{ ...muted, paddingHorizontal: compact ? 24 : 16, paddingVertical: compact ? 14 : 8 }}>{t("More matches may exist. Refine your search.")}</Text> : null}
-            renderItem={({ item, index }) => row(item, index, hold)} />}</Floated></View>
+            renderItem={({ item, index }) => row(item, index, hold)} />}</Float></View>
       </WcPage>
       {drawings.view}
       {menus.view}
@@ -323,7 +324,7 @@ function Preview({ screen, item, close, open, showBom, fromBom }: Controls & {
       </>}
     </Header>;
   return <View ref={keys.ref} style={{ flex: 1 }}>
-    <WcPage theme={theme} compact={compact} host={host.id} head={head}><Floated>{({ top, bottom, list }) => <ScrollView {...list} scrollEnabled={!rotating} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: 16 + bottom, gap: apart }}>
+    <WcPage theme={theme} compact={compact} host={host.id} head={head}><Float>{({ top, bottom, list }) => <ScrollView {...list} scrollEnabled={!rotating} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: 16 + bottom, gap: apart }}>
       {(!!title || !!item.state) && <Group compact={compact}><View style={part}>
         <View style={{ ...line, gap: 8 }}>
           <Text selectable style={{ flex: 1, color: c.foreground, fontSize: size.title, fontWeight: "600" }}>{title}</Text>
@@ -358,7 +359,7 @@ function Preview({ screen, item, close, open, showBom, fromBom }: Controls & {
           })}
         </Group>
       ))}
-    </ScrollView>}</Floated></WcPage>
+    </ScrollView>}</Float></WcPage>
     {compact && <ActionBar theme={theme} actions={[
       { icon: "Boxes", label: "BOM", onPress: () => showBom("") },
       { icon: "Download", label: t("Get drawings"), disabled: !files.length, onPress: () => drawings.ask({ files }) },

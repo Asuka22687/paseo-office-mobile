@@ -1,3 +1,4 @@
+import { folderKeys } from "../../../kit/files/keys";
 import { useRpc } from "../../../host/client";
 import type { HtmlFrameHandle } from "../../../host/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -35,7 +36,7 @@ export function PhotoPanel({ host, theme, layout, params, tab, moved, toolsRef, 
   const sort = SORTS.find(item => item === field) ?? "name";
   const folder = useQuery({
     // The folder tab's own query, so its listing is usually here already.
-    queryKey: ["folders", host.id, parentOf(first), true, true],
+    queryKey: folderKeys.listing(host.id, parentOf(first), true, true),
     queryFn: () => withRetry(() => list({ path: parentOf(first), showHidden: true, details: true }), PATIENT).then(openListing),
     staleTime: 30_000, gcTime: 90_000, retry: false, refetchOnWindowFocus: false,
   });

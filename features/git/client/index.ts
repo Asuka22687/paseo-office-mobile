@@ -6,7 +6,7 @@ import { ChangesToGit } from "./pill";
 import { t } from "../../../core/shared/words";
 
 const GitPanel = placedTab(deferred(async () => (await import("./panel")).GitPanel));
-export const git: ClientFeature = { id: "git", tab: "git", register(client) {
+export const git: ClientFeature = { id: "git", tab: "git", folderTab: { label: t("Open in Git"), icon: "GitBranch" }, register(client) {
   // Being allowed in the main area also puts it in Paseo's "+" menu there.
   client.addWorkspacePanel({
     id: "git", title: "Git", icon: "GitBranch", locations: ["workspace", "explorer"], minWidth: 340,

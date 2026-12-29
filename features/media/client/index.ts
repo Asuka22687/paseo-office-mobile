@@ -10,5 +10,5 @@ const PASEOS = isDesk ? ["gif", "png", "jpg", "jpeg", "webp"] : ["gif"];
 
 export const media: ClientFeature = { id: "media", viewers: [
   { id: "media", title: t("Media"), icon: "Play", extensions: [...MEDIA_TYPES.keys()], Component: deferred(async () => (await import("./media")).MediaPanel) },
-  { id: "photo", title: t("Photos"), icon: "Image", extensions: PHOTO_EXTENSIONS.filter(item => !PASEOS.includes(item)), Component: deferred(async () => (await import("./photo")).PhotoPanel) },
+  { id: "photo", windowsOnly: true, followSort: true, title: t("Photos"), icon: "Image", extensions: PHOTO_EXTENSIONS.filter(item => !PASEOS.includes(item)), Component: deferred(async () => (await import("./photo")).PhotoPanel) },
 ] };

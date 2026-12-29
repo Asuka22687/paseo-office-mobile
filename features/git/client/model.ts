@@ -44,7 +44,7 @@ export const split = (path: string) => {
   return { name: path.slice(at + 1), folder: at < 0 ? "" : path.slice(0, at) };
 };
 /** The list of changes with a head over each of its parts. `at` is the place of a change among all of them. */
-export type ChangeLine = { head: string; changes: GitChange[]; conflict: boolean } | { change: GitChange; at: number; first: boolean; last: boolean };
+type ChangeLine = { head: string; changes: GitChange[]; conflict: boolean } | { change: GitChange; at: number; first: boolean; last: boolean };
 export function changeLines(changes: GitChange[]): ChangeLine[] {
   return [t("Conflict"), t("Changed"), t("New")].flatMap((head, rank): ChangeLine[] => {
     const own = changes.flatMap((change, at) => rankOf(change) === rank ? [{ change, at }] : []);

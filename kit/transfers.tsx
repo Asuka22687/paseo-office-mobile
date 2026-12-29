@@ -1,3 +1,4 @@
+import { folderKeys } from "./files/keys";
 import type { PluginTheme } from "../host/contract";
 import { useRpc } from "../host/client";
 import { Icon } from "../host/ui";
@@ -52,7 +53,7 @@ export function useTransfers(host: string) {
       change(key, { state: "failed", text: friendlyError(error) });
       return begun ? "failed" as const : "refused" as const;
     } finally {
-      for (const name of ["folders", "folders-search", "folder-thumb"]) void client.invalidateQueries({ queryKey: [name, host] });
+      for (const queryKey of [folderKeys.listings(host), folderKeys.searches(host), folderKeys.thumbnails(host)]) void client.invalidateQueries({ queryKey });
     }
   };
   return {

@@ -1,3 +1,4 @@
+import { folderKeys } from "./keys";
 import { useRpc } from "../../host/client";
 import { useCallback } from "react";
 import { listDirectoryRpc, openListing } from "../../core/shared/folders";
@@ -9,7 +10,7 @@ export function useListing(host: string) {
   const read = useRpc(listDirectoryRpc);
   /** Without `details` there are only names, which saves a look at each file on a slow share. */
   return useCallback((path: string, showHidden: boolean, details: boolean) => ({
-    queryKey: ["folders", host, path, showHidden, details],
+    queryKey: folderKeys.listing(host, path, showHidden, details),
     queryFn: () => withRetry(() => read({ path, showHidden, details }), { timeoutMs: 14_000 }).then(openListing),
     // Read before a folder is gone to, it is not read once more when that is drawn.
     staleTime: 1_000,

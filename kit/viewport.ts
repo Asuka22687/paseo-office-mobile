@@ -20,7 +20,7 @@ export const TOUCH_SLOP = 8;
 const WHEEL_LINE = 40;
 type Touches = ArrayLike<{ pageX: number; pageY: number }>;
 
-export interface PanHooks {
+interface PanHooks {
   allowWebStart?(): boolean;
   onWebGrant?(state: PanResponderGestureState): boolean;
   onWebMove?(state: PanResponderGestureState): void;

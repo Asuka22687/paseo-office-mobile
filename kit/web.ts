@@ -22,7 +22,12 @@ interface DomEvent {
   stopImmediatePropagation(): void;
 }
 
-interface DomNode {
+interface DomEvents {
+  addEventListener(type: string, listener: (event: DomEvent) => void, options?: unknown): void;
+  removeEventListener(type: string, listener: (event: DomEvent) => void, options?: unknown): void;
+}
+
+interface DomNode extends DomEvents {
   id: string;
   tabIndex: number;
   style: Record<string, string>;
@@ -43,20 +48,16 @@ interface DomNode {
   scrollIntoView(options: { block: "nearest" }): void;
   contains(node: unknown): boolean;
   querySelectorAll(selector: string): Iterable<DomNode>;
-  addEventListener(type: string, listener: (event: DomEvent) => void, options?: unknown): void;
-  removeEventListener(type: string, listener: (event: DomEvent) => void, options?: unknown): void;
   focus(options?: { preventScroll?: boolean }): void;
   querySelector(selector: string): DomNode | null;
 }
 
 declare const document:
-  | {
+  | DomEvents & {
       activeElement: unknown;
       createElement(tag: string): DomNode;
       body: unknown;
       execCommand(command: string, showUi: boolean, value: string): boolean;
-      addEventListener(type: string, listener: (event: DomEvent) => void, options?: unknown): void;
-      removeEventListener(type: string, listener: (event: DomEvent) => void, options?: unknown): void;
     }
   | undefined;
 declare const getComputedStyle: (node: DomNode) => Record<string, string>;
@@ -74,7 +75,7 @@ function asNode(ref: unknown): DomNode | null {
 }
 
 /** Hears events of a node, or of the whole page, until the function it returns is called. */
-function hear(node: Pick<DomNode, "addEventListener" | "removeEventListener">, events: Record<string, (event: DomEvent) => void>, options?: unknown): () => void {
+function hear(node: DomEvents, events: Record<string, (event: DomEvent) => void>, options?: unknown): () => void {
   const all = Object.entries(events);
   all.forEach(([type, run]) => node.addEventListener(type, run, options));
   return () => all.forEach(([type, run]) => node.removeEventListener(type, run, options));

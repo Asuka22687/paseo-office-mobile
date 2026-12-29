@@ -2,6 +2,7 @@ import { useKeyboard } from "../../../kit/keyboard";
 import { Answers, Dialog } from "../../../kit/design/dialog";
 import { ActionBar, type BarAction, blockColors, blockOf, corner, ink, reading, TextButton, TOUCH, type } from "../../../kit/design/look";
 import { centeredRow, Centered, fieldStyle as wideField, IconButton } from "../../../kit/design/ui";
+import { useDocumentOpen } from "../../../kit/viewer/password";
 import { LockedDocument } from "../../../kit/viewer/locked";
 import { ViewerProgress } from "../../../kit/design/progress";
 import { useRpc } from "../../../host/client";
@@ -61,13 +62,10 @@ interface ViewState {
 export function ExcelPanel(props: PanelProps) {
   const { theme, host, params, tab } = props;
   const openWorkbook = useRpc(excelOpenRpc);
-  const [reload, setReload] = useState(0);
+  const { reload, again, typed, lock } = useDocumentOpen(params.path);
   const view = useMemo<ViewState>(() => ({ names: [], sheet: 0, zoom: {}, selection: null, filters: {} }),
     [host.id, params.path]);
   const { setTitle, setModified } = tab;
-  // Kept while the tab is open, for the reload after saving. It must not get into the query's key.
-  const password = useRef<{ path: string; text: string }>(undefined);
-  const typed = password.current?.path === params.path ? password.current.text : undefined;
   // Opening can take a while for a big file, so each try keeps Paseo's own 30 seconds.
   const open = () => withRetry(() => openWorkbook({ path: params.path, password: typed, sheet: view.sheet }), { attempts: 3 });
   const book = useQuery({
@@ -83,9 +81,7 @@ export function ExcelPanel(props: PanelProps) {
   }, [params.path, setTitle]);
 
   if (book.isError) {
-    const again = () => setReload((value) => value + 1);
-    return <LockedDocument key={reload} theme={theme} compact={props.layout.compact} host={host} path={params.path} error={book.error} tried={typed !== undefined}
-      onPassword={(text) => { password.current = { path: params.path, text }; again(); }} onRetry={again} />;
+    return <LockedDocument key={reload} theme={theme} compact={props.layout.compact} host={host} path={params.path} error={book.error} {...lock} />;
   }
   if (!book.data) {
     return (
@@ -101,7 +97,7 @@ export function ExcelPanel(props: PanelProps) {
       book={book.data}
       view={view}
       reopen={open}
-      onReload={() => setReload((value) => value + 1)}
+      onReload={again}
       setModified={setModified}
     />
   );

@@ -257,7 +257,7 @@ export function Fab({ theme, icon, label, onPress }: { theme: PluginTheme; icon:
   </Pressable></View>;
 }
 
-export interface Swipe { icon: string; label: string; color: string; run(): void; /** The row leaves the list with it. */ leaves?: boolean }
+interface Swipe { icon: string; label: string; color: string; run(): void; /** The row leaves the list with it. */ leaves?: boolean }
 /** A row that does something when it is pushed aside: `right` under a push to the right, `left` under one to the left. `style` is its place in the block. */
 export function SwipeRow({ theme, right, left, disabled, style, children }: { theme: PluginTheme; right?: Swipe; left?: Swipe; disabled?: boolean; style?: ViewStyle; children: ReactNode }) {
   const latest = useRef({ right, left, disabled });

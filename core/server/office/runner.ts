@@ -26,8 +26,13 @@ export interface OfficeWork {
 }
 
 /** What starts ahead of its work, by the name workers/office.cs has for it. */
-const NAMES = { excel: "Excel", word: "Word", powerpoint: "PowerPoint", pdf: "Pdf" };
-export type Lane = keyof typeof NAMES;
+const PROGRAMS = {
+  excel: { name: "Excel", exclusive: true },
+  word: { name: "Word", exclusive: false },
+  powerpoint: { name: "PowerPoint", exclusive: false },
+  pdf: { name: "Pdf", exclusive: false },
+};
+export type Lane = keyof typeof PROGRAMS;
 interface Options {
   /** What it works with. One that is ready is taken. Excel does one thing at a time, so this waits for others who use it. */
   lane?: Lane;
@@ -65,7 +70,7 @@ export async function readyOffice(lane: Lane) {
   if (process.platform !== "win32" || !free()) return;
   const tool = await windowsTool("office");
   if (!free()) return;
-  const program = begin(tool, NAMES[lane]), gone = () => { if (ready.get(lane)?.child === program.child) { take(lane); left.set(lane, Date.now()); } };
+  const program = begin(tool, PROGRAMS[lane].name), gone = () => { if (ready.get(lane)?.child === program.child) { take(lane); left.set(lane, Date.now()); } };
   program.child.on("error", gone).on("close", gone);
   const rest = setTimeout(() => take(lane)?.child.stdin!.end(), READY_MS) as unknown as NodeJS.Timeout;
   rest.unref();
@@ -127,10 +132,11 @@ export function runOffice(work: string, about: object, { lane, before, quietMs =
   const all = new Map<string | number, unknown>(), waiting = new Set<() => void>(), asked: string[] = [];
   let child: ChildProcess | undefined, stopped = false, over = false, failed = new Error(NOTHING());
   const wake = () => { for (const look of waiting) look(); waiting.clear(); };
+  // An exclusive job keeps its queue slot until the worker says it is free, even after the first result.
+  const exclusive = lane && PROGRAMS[lane].exclusive ? lane : undefined;
   const done = new Promise<void>((resolve, reject) => void officeJobs.run(async () => {
     await before?.();
     const tool = await windowsTool("office"), begun = () => starting(() => { if (stopped) throw new Error(CANCELLED()); return begin(tool); });
-    // Its turn ends when nobody has to wait for Excel any more, or else as soon as there is something to show.
     await new Promise<void>((free, fail) => {
       const early = !stopped && lane && take(lane);
       const start = (program: Program, silent: boolean) => {
@@ -155,13 +161,13 @@ export function runOffice(work: string, about: object, { lane, before, quietMs =
           // It says so as well when it leaves the rest because nobody waits any more.
           if (ok) stopped ? reject(new Error(CANCELLED())) : resolve();
           if (name !== undefined) { all.set(name, told); heard?.(name, line.length); wake(); }
-          if (idle && !silent || name !== undefined && lane !== "excel") free();
+          if (idle && !silent || name !== undefined && !exclusive) free();
         });
         child.stdin!.write([JSON.stringify({ work, ...about }), ...asked, ""].join("\n"));
       };
       if (early) start(early, true); else begun().then(program => start(program, false)).catch(fail);
     });
-  }, lane === "excel" ? lane : undefined).catch(reject));
+  }, exclusive).catch(reject));
   void done.catch((error: Error) => { failed = error; }).finally(() => { over = true; wake(); });
   return {
     done,

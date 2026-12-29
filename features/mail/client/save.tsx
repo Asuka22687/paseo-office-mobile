@@ -1,3 +1,4 @@
+import { folderKeys } from "../../../kit/files/keys";
 import type { PluginTheme } from "../../../host/contract";
 import { useRpc } from "../../../host/client";
 import { Icon, useToast } from "../../../host/ui";
@@ -40,7 +41,7 @@ export function useSaveAttachments({ theme, hostId, compact, id, hidden }: {
       return t("Saved {1} {1|attachment|attachments} to '{0}'", to.replace(/\/$/, "").split("/").pop(), done);
     },
     retry: false, onSuccess: message => toast.show(message, { variant: "success" }), onError: error => toast.error(friendlyError(error)),
-    onSettled: () => client.invalidateQueries({ queryKey: ["folders", hostId] }),
+    onSettled: () => client.invalidateQueries({ queryKey: folderKeys.listings(hostId) }),
   });
   return {
     ask: (...indexes: number[]) => { if (!work.isPending) setAsked(indexes); }, busy: work.isPending,

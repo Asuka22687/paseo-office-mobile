@@ -1,3 +1,4 @@
+import { folderKeys } from "../../../kit/files/keys";
 import { useRpc } from "../../../host/client";
 import { FlatList, Icon } from "../../../host/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -50,7 +51,7 @@ const Mark = ({ colors: c, selected, size }: { colors: NativeColors; selected: b
 type Load = ReturnType<typeof photoLoader>;
 function Photo({ host, entry, load, size, row }: { host: string; entry: FolderEntry; load: Load; size: number; /** At the head of a row, which it fills. */ row: boolean }) {
   const { data } = useQuery({
-    queryKey: ["folder-thumb", host, entry.path, entry.modifiedAt, entry.size, row],
+    queryKey: [...folderKeys.thumbnails(host), entry.path, entry.modifiedAt, entry.size, row],
     queryFn: ({ signal }) => load(entry.path, signal), staleTime: 60000, gcTime: 30000, retry: false, refetchOnWindowFocus: false,
   });
   if (!data) return <Icon icon={fileIcon(entry.name)} size={Math.min(size, row ? 22 : 42)} />;
