@@ -463,7 +463,7 @@ function startFreeCad(python) {
   child.stdin.on("error", () => {});
   // While it waits it does not keep this program from ending, and ends with it.
   child.unref();
-  child.stdin.unref();
+  child.stdin.unref?.();
   const done = new Promise((resolve, reject) => {
     child.on("error", reject).on("close", (code) => {
       if (waiting?.child === child) waiting = undefined;

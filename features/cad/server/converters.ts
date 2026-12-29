@@ -30,8 +30,8 @@ const begin = (kind: ViewerKind) => starting((): Program => {
   child.on("error", () => {}).on("close", () => { if (waiting.get(kind)?.child === child) take(kind); });
   return program;
 });
-/** One that waits does not keep the plugin from ending, and ends with it. */
-const hold = ({ child }: Program, on: boolean) => { for (const part of [child, child.stdin, child.stdout, child.stderr] as Socket[]) if (on) part.ref(); else part.unref(); };
+/** One that waits does not keep the plugin from ending, and ends with it. In Bun, where Paseo is going, only the program itself can be told so. */
+const hold = ({ child }: Program, on: boolean) => { for (const part of [child, child.stdin, child.stdout, child.stderr] as Partial<Socket>[]) if (on) part.ref?.(); else part.unref?.(); };
 function take(kind: ViewerKind): Program | undefined {
   const program = waiting.get(kind);
   if (!program) return;
