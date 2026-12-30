@@ -4,7 +4,7 @@ import { lstat, readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { RpcInput } from "../../../host/contract";
-import type { Handler } from "../reads";
+import { type Handler, within } from "../reads";
 import { type FolderEntry, isServerPath, type Listing, type listDirectoryRpc, type openLocalRpc, THIS_PC } from "../../shared/folders";
 import { DOCUMENT_EXTENSIONS, EXCEL_EXTENSIONS, extensionOf } from "../../shared/file-types";
 import type { documentShowRpc } from "../../shared/office";
@@ -42,7 +42,7 @@ const NETWORK_PLACES = [
  * live on a share, plus Network locations shortcuts. Mapped network drives already list as drives.
  * After the first time the known ones answer at once, while new ones load for the next look.
  */
-function networkPlaces(): Promise<FolderEntry[]> {
+async function networkPlaces(): Promise<FolderEntry[]> {
   if (!places || Date.now() - places.at > FRESH_MS) {
     const known = places?.known, mine = places = { at: Date.now(), known, loading: Promise.resolve(known ?? []) };
     mine.loading = output("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", NETWORK_PLACES], 15_000).then(text => {
@@ -56,7 +56,7 @@ function networkPlaces(): Promise<FolderEntry[]> {
     }).catch(() => { mine.at = 0; return known ?? []; });
   }
   const { known, loading } = places;
-  return known ? Promise.resolve(known) : Promise.race([loading, new Promise<FolderEntry[]>(done => setTimeout(done, NETWORK_PLACES_WAIT_MS, []))]);
+  return known ?? await within(loading, NETWORK_PLACES_WAIT_MS) ?? [];
 }
 
 let desktopCache: Promise<string | null> | undefined;

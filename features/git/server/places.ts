@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { hubNameOf, type gitPlacesRpc, type hubListRpc, type HubRepo, type hubViewRpc } from "../shared";
 import { knownFolder, toClient } from "../../../core/server/paths";
-import type { Handler } from "../../../core/server/reads";
+import { type Handler, within } from "../../../core/server/reads";
 import { jsonSetting } from "../../../core/server/settings";
 import { decode, gh, scrub } from "./run";
 
@@ -33,11 +33,10 @@ export const setCloneTo = (path: string) => change(value => value.cloneTo === pa
 // A server that is away answers after twenty seconds, and holds one of the few threads Node reads files with
 // until then. So nothing waits long for a folder there, and no second look starts beside the first.
 const looking = new Map<string, Promise<unknown>>();
-function soon<T>(path: string, look: (path: string) => Promise<T>): Promise<T | null> {
+async function soon<T>(path: string, look: (path: string) => Promise<T>): Promise<T | null> {
   const key = look.name + path;
   if (!looking.has(key)) looking.set(key, look(path).finally(() => looking.delete(key)));
-  let timer: ReturnType<typeof setTimeout>;
-  return Promise.race([looking.get(key) as Promise<T>, new Promise<null>(done => { timer = setTimeout(done, 1500, null); })]).finally(() => clearTimeout(timer));
+  return await within(looking.get(key) as Promise<T>, 1500) ?? null;
 }
 const isFolder = (path: string) => stat(path).then(info => info.isDirectory(), () => false);
 /** Branch and GitHub name straight from the files: starting git for every repository would take seconds. */

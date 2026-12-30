@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import { clearTimeout, setTimeout } from "node:timers";
 import { basename, dirname, join } from "node:path";
+import { within } from "../../../core/server/reads";
 import type { Quality, RemoteScreens } from "../shared";
 import { QUALITIES } from "../shared/tailremote";
 import { run } from "../../../core/server/ask";
@@ -138,11 +139,6 @@ export class Broke extends Error {}
 let again: ReturnType<typeof setTimeout> | undefined;
 /** The last one on its way out. Only one can run, and until then the settings are its. */
 let ending: Promise<unknown> | undefined;
-/** At the latest. */
-export function within(ms: number, what: Promise<unknown> | undefined) {
-  let stop = () => {};
-  return Promise.race([what, new Promise(done => { const timer = setTimeout(done, ms); stop = () => clearTimeout(timer); })]).finally(() => stop());
-}
 
 /**
  * One running TailRemote, unmodified (AGPL-3.0) and as a program of its own. Viewers are introduced through Paseo only:
@@ -193,11 +189,11 @@ export class Host {
   /** Only the end of a session lets go of the keys and buttons that a viewer holds. Killed before, they stay down on the PC. */
   private async leave(now: boolean) {
     for (const session of now ? [] : [...this.sessions.keys()]) void this.close(session);
-    if (!now && this.closing) await within(GOODBYE_MS, this.closing);
+    if (!now && this.closing) await within(this.closing, GOODBYE_MS);
     this.child?.kill();
     this.putBack();
     // Mostly at once, but a graphics driver may hold it for a while. One that is started before that ends by itself. TailRemote: windows/host/Main.cpp `L"Global\\TailRemote.Host"`
-    await within(GONE_MS, this.gone);
+    await within(this.gone, GONE_MS);
   }
   /** Not left open for a TailRemote that someone starts by hand later. The file may be busy for a moment. */
   private putBack(tries = 40) {

@@ -4,11 +4,12 @@ import process from "node:process";
 import { clearTimeout, setTimeout } from "node:timers";
 import { QUALITIES, remoteAdminRpc, remoteAliveRpc, remoteBlankRpc, remoteClipboardRpc, remoteEndRpc, remoteFileRpc, remoteOpenRpc, remotePowerRpc, remoteRelaySubscription, remoteRestRpc, remoteSendRpc, remoteShowRpc, remoteWakeRpc } from "../shared";
 import { FILES } from "../shared/tailremote";
+import { within } from "../../../core/server/reads";
 import { workerPath } from "../../../core/server/workers";
 import type { FeatureServer, ServerFeature } from "../../../core/server/features";
 import type { Note } from "../../../core/shared/features";
 import { Front } from "./front";
-import { Broke, Host, program, serviceRuns, tidy, within } from "./host";
+import { Broke, Host, program, serviceRuns, tidy } from "./host";
 import { approve, approved, behind, Curtain, power, renew } from "./pc";
 import type { Relay } from "./relay";
 import { t } from "../../../core/shared/words";
@@ -53,7 +54,7 @@ export function registerRemote(server: FeatureServer) {
   server.onDisable(off);
   /** Another program now would keep the new service from starting. */
   async function begin() {
-    if (renewing) await within(WAIT_MS, renewing);
+    if (renewing) await within(renewing, WAIT_MS);
     if (renewing) throw Error(t("Updating TailRemote. Reconnect shortly."));
     return started();
   }
