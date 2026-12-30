@@ -15,7 +15,7 @@ import { dayName, timeAhead } from "../../../core/shared/dates";
 import { cronOf, firstOf } from "../shared/when";
 
 /** So many days can be turned to. What is further away can be typed. */
-const DAYS = 60, STEP = 5, MINUTE = 60_000;
+const DAYS = 60, MINUTE = 60_000;
 export const EACH: Record<Repeat, () => string> = { once: () => t("Once"), daily: () => t("Every day"), weekdays: () => t("Weekdays"), weekly: () => t("Every week") };
 
 /** That it will be sent, and when. */
@@ -37,7 +37,7 @@ const two = (value: number) => String(value).padStart(2, "0");
 export function Booking({ theme, compact, agent, text, when, close, sent }: { theme: PluginTheme; compact: boolean; agent: string; text: string; when: When | null; close(): void; sent(): void }) {
   const book = useBook(agent), menus = useMenu(theme, compact), [words, setWords] = useState(text), [busy, setBusy] = useState(false), [repeat, setRepeat] = useState<Repeat>(when?.repeat ?? "once");
   const now = useMemo(() => Date.now(), []), days = useMemo(() => Array.from({ length: DAYS }, (_, day) => { const date = new Date(now); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() + day); return date; }), [now]);
-  const [at, setAt] = useState(() => { const first = new Date(when?.at ?? now + 60 * MINUTE); first.setMinutes(Math.ceil(first.getMinutes() / STEP) * STEP, 0, 0); return first.getTime(); });
+  const [at, setAt] = useState(() => when?.at ?? Math.ceil(now / MINUTE) * MINUTE + 60 * MINUTE);
   const chosen = { at: firstOf({ at, repeat }, now), repeat }, date = new Date(at), day = Math.max(0, days.findLastIndex(one => one.getTime() <= at)), past = chosen.at <= Date.now(), size = type(theme, compact);
   const change = (work: (date: Date) => void) => setAt(at => { const next = new Date(at); work(next); return next.getTime(); });
   const save = async () => { setBusy(true); if (await book(words.trim(), chosen)) { sent(); close(); } else setBusy(false); };
@@ -47,7 +47,7 @@ export function Booking({ theme, compact, agent, text, when, close, sent }: { th
     <Wheels {...{ theme, compact }} columns={[
       ...repeat === "daily" || repeat === "weekdays" ? [] : [{ name: t("Day"), share: 2, rows: days.map(one => dayName(one.getTime(), now)), at: day, turn: (to: number) => change(next => next.setFullYear(days[to].getFullYear(), days[to].getMonth(), days[to].getDate())) }],
       { name: t("Hour"), rows: Array.from({ length: 24 }, (_, hour) => two(hour)), at: date.getHours(), turn: to => change(next => next.setHours(to)) },
-      { name: t("Minute"), rows: Array.from({ length: 60 / STEP }, (_, step) => two(step * STEP)), at: Math.floor(date.getMinutes() / STEP), turn: to => change(next => next.setMinutes(to * STEP)) },
+      { name: t("Minute"), rows: Array.from({ length: 60 }, (_, minute) => two(minute)), at: date.getMinutes(), turn: to => change(next => next.setMinutes(to)) },
     ]} />
     <View style={{ ...line, justifyContent: "space-between" }}>
       <Text style={{ flexShrink: 1, fontSize: size.text, color: past ? theme.colors.statusDanger : theme.colors.foregroundMuted }}>{past ? t("That time has passed.") : plain(chosen, now)}</Text>

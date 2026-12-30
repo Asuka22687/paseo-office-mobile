@@ -1,26 +1,24 @@
 import type { FeatureServer, ServerFeature } from "../../../core/server/features";
 import { t } from "../../../core/shared/words";
-import { clock, dayName } from "../../../core/shared/dates";
+import { clock, dayName, timeAhead } from "../../../core/shared/dates";
 import { goOnRpc, idOf, sendLaterRpc, type When, whenRpc } from "../shared";
 import { cronOf, whenTyped } from "../shared/when";
 import { AFTER, byHand, ended, limitOf, stopped } from "./go-on";
 import { limitStop } from "./limit";
 import { missed } from "./missed";
-import { DAY, HOUR, MINUTE, nextMinute, type Paseo, plan, zone } from "./plans";
+import { HOUR, MINUTE, nextMinute, type Paseo, plan, zone } from "./plans";
 import { windowsOf } from "./usage";
-
-/** From here on it is worth offering to wait for the limit. */
-const MUCH = 50;
 
 /** What to choose from before anything is typed. */
 async function offered(paseo: Paseo, now: number): Promise<{ name: string; when: When }[]> {
-  const { reports } = await paseo.usage.list().catch(() => ({ reports: [] })), morning = new Date(now);
+  const { reports } = await paseo.usage.list({ forceRefresh: true }).catch(() => ({ reports: [] })), morning = new Date(now);
   morning.setHours(9, 0, 0, 0);
   if (morning.getTime() <= now) morning.setDate(morning.getDate() + 1);
   return [
     { name: t("In an hour"), when: { at: nextMinute(now + HOUR - 1), repeat: "once" } },
-    ...reports.flatMap(report => windowsOf(report).filter(({ used, end, long }) => used >= MUCH && end > now && long <= DAY).slice(0, 1)
-      .map(({ end }) => ({ name: t("When the {0} limit resets", report.sourceLabel), when: { at: nextMinute(end + AFTER - 1), repeat: "once" as const } }))),
+    ...reports.flatMap(report => windowsOf(report).filter(({ end }) => end > now)
+      .map(({ end, label }) => ({ name: t("When the {0} limit resets", [report.sourceLabel, label].filter(Boolean).join(" ")), when: { at: nextMinute(end + AFTER - 1), repeat: "once" as const } })))
+      .sort((a, b) => a.when.at - b.when.at),
     { name: t("In the morning"), when: { at: morning.getTime(), repeat: "once" } },
   ];
 }
@@ -42,7 +40,7 @@ export const later: ServerFeature = { id: "later", register(server: FeatureServe
     const found = typed ? whenTyped(typed, new Date(now)).map(when => ({ name: nameOf(when, now), when })) : await offered(paseo, now);
     const item = (place: number, name: string, title: string, when: When | null, text: string) => ({ id: idOf(typed, place, when), identifier: name, title, url: "https://paseo.sh/docs/schedules", text, resourceType: "time" });
     return { items: [
-      ...found.map(({ name, when }, place) => item(place, name, clock(when.at), when,
+      ...found.map(({ name, when }, place) => item(place, name, typed ? clock(when.at) : timeAhead(when.at, now), when,
         // Only a conversation can be sent something later. The first message of a new one tells its AI to see to it.
         t("Do not do this now. Have Paseo send you this message as a heartbeat of this chat, {0}, and end your turn.", `cron "${cronOf(when)}" (${zone()})${when.repeat === "once" ? ", --max-runs 1" : ""}`))),
       ...typed ? [] : [item(found.length, t("Another time"), "…", null, t("Ask me when to do this."))],
