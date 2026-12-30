@@ -47,8 +47,8 @@ async function viaPeer(me, still) {
         // What was counted before the phone slept says nothing about now.
         if (me.looked !== looked) return;
         const pairs = [...all.values()].filter(({ type }) => type === "candidate-pair"), got = pairs.reduce((sum, { bytesReceived = 0, responsesReceived = 0 }) => sum + bytesReceived + responsesReceived, 0);
-        // The PC answers at all its addresses, and more than one may work. TailRemote: web/codec.js `selectedCandidatePairId`
-        const used = all.get([...all.values()].find(({ type }) => type === "transport")?.selectedCandidatePairId) ?? pairs.findLast(({ nominated, state }) => nominated && state === "succeeded");
+        // The PC answers at all its addresses, and more than one may work. TailRemote: web/rtc-stats.js `selectedCandidatePairId` `r.selected`
+        const used = all.get([...all.values()].find(({ type }) => type === "transport")?.selectedCandidatePairId) ?? pairs.find(({ selected }) => selected) ?? pairs.find(({ nominated, state }) => nominated && state === "succeeded");
         const news = me.got !== undefined && got !== me.got, { currentRoundTripTime: took = 0, remoteCandidateId } = used ?? {};
         me.got = got;
         if (!news) return;
@@ -78,7 +78,8 @@ function settle(me) {
 }
 function keepBack(me, wait) {
   me.wait = wait;
-  if (me.receiver) try {
+  // WebKit can freeze video when the target changes. TailRemote: web/codec.js `if (isWebKit(nav))`
+  if (me.receiver && !/AppleWebKit(?!.*(?:Chrome|Chromium|Android))/.test(globalThis.navigator?.userAgent ?? "")) try {
     if ("jitterBufferTarget" in me.receiver) me.receiver.jitterBufferTarget = wait;
     else me.receiver.playoutDelayHint = wait === null ? null : wait / 1000;
   } catch { /* Older browsers. */ }

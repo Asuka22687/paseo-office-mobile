@@ -4,7 +4,7 @@
 //
 // `npm run engine -- --update` reads the comments that begin with the name of TailRemote and a file of it (scripts/engine.cjs):
 //   least: 140, // TailRemote: <file> INERTIA_MIN_SPEED     the same constant there. A new number is written here.
-//   start: 12, // TailRemote: <file> `totalTravel) < #`     the number at # where it has no name there. ~ is any other number.
+//   spread: 10, // TailRemote: <file> `totalSpread >= #`     the number at # where it has no name there. ~ is any other number.
 //   TailRemote: <file> `createDataChannel('input')`         code that follows that file and needs these words in it.
 // What it finds no more has to be looked at by someone. A value that shall differ from TailRemote's gets no such comment.
 
@@ -52,7 +52,7 @@ export const wholeScreen = (sdp: string) => sdp.replace(/(profile-level-id=[0-9a
  * least `spread`, and by `share` of the way of the middle, and scroll otherwise. That is decided once and holds until they leave.
  */
 export const PAIR = {
-  start: 12, // TailRemote: web/input-touch.js `totalTravel) < #`
+  start: 12, // TailRemote: web/input-touch.js PAIR_TAP_RADIUS
   spread: 10, // TailRemote: web/input-touch.js `totalSpread >= #`
   share: 0.7, // TailRemote: web/input-touch.js `totalTravel * #`
 };
@@ -119,9 +119,8 @@ export const patience = (delay: number) =>
 const encoder = new TextEncoder(), decoder = new TextDecoder();
 const unit = (value: number) => Math.round(share(value) * 65535);
 
-// The layouts. TailRemote: windows/host/rtc/Input.cpp `mods(u8), x(u16), y(u16), seq(u32)` `mods(u8), button(u8), x(u16), y(u16), seq(u32)`
-// TailRemote: windows/host/rtc/Input.cpp `flags(u8: bit0=pixel, bit1=hasCoords), x(u16), y(u16), dx(f32), dy(f32)`
-// TailRemote: windows/host/rtc/Input.cpp `mods(u8), repeat(u8), codeLen(u8), utf8(code)` `byteLen(u16le), utf8(text)`
+// TailRemote: windows/host/rtc/Input.cpp `tr_wire_parse_input` `TR_WIRE_OP_MOUSE_MOVE` `TR_WIRE_OP_MOUSE_DOWN` `TR_WIRE_OP_MOUSE_UP`
+// TailRemote: windows/host/rtc/Input.cpp `TR_WIRE_OP_WHEEL` `TR_WIRE_OP_KEY_DOWN` `TR_WIRE_OP_KEY_UP` `TR_WIRE_OP_TEXT`
 /** `seq` counts moves and buttons together, so that an old position never undoes a newer one. */
 function pointer(kind: number, x: number, y: number, seq: number, button?: number) {
   const press = button !== undefined, view = new DataView(new ArrayBuffer(press ? 11 : 10)), at = press ? 3 : 2;
@@ -197,7 +196,7 @@ export type Said =
   | { t: "replaced" } | { t: "changed" };
 /**
  * What the host says in the input channel. Anything unknown is nothing.
- * TailRemote: windows/host/rtc/Session.cpp `0x10u, embedded` `frame[0] = 0x11u` `0x14u, ok` `display-configuration-changed`
+ * TailRemote: windows/host/rtc/Session.cpp `tr_wire_encode_cursor_embedded` `tr_wire_encode_cursor_shape` `tr_wire_encode_sas_result` `display-configuration-changed`
  * TailRemote: windows/host/HostSessionRoutes.cpp `direction-switched` `session-replaced`
  * TailRemote: windows/host/transfer/TransferClipboard.cpp `frame.push_back(0x12u)`
  */

@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
@@ -46,9 +46,12 @@ const keptFile = () => join(home(), "tail-before.json"), pidFile = () => join(ho
 function write(direct: Direct) { writeFileSync(data("settings.json"), JSON.stringify({ ...settings(), directNetwork: direct })); }
 /** TailRemote: windows/host/SettingsStore.cpp `L"TailRemote"), L"settings.json"` `FOLDERID_ProgramData` TailRemote: windows/host/DirectNetwork.cpp `sub.set("enabled"` `.set("port"` `.set("token"` */
 const settings = () => read<Record<string, unknown> & { directNetwork: Direct }>(data("settings.json"));
-/** 256 bits. The six letters it makes by itself are not enough for a whole PC. */
-const newToken = () => randomBytes(32).toString("base64url");
-const isOurs = ({ token }: Direct) => token?.length >= 40;
+// The updater leaves the old long token in settings until the first rotation.
+// Keep proof of approval across rotations without storing the access code here.
+const approval = () => join(home(), "service.json");
+const stamp = ({ port, token }: Direct) => createHash("sha256").update(port + "/" + token).digest("hex");
+const remember = (direct: Direct) => writeFileSync(approval(), JSON.stringify({ stamp: stamp(direct) }));
+const isOurs = (direct: Direct) => direct.token?.length >= 40 || read<{ stamp: string }>(approval()).stamp === stamp(direct);
 
 const freePort = () => new Promise<number>((resolve, reject) => {
   const probe = createServer().once("error", reject);
@@ -130,9 +133,9 @@ export function local<T>(method: string, path: string, body?: object, wait?: num
 }
 /**
  * Opens or closes the way in of the service. Any other one would ask for an administrator on the PC's screen to change the firewall, where nobody may
- * be, and end its sessions (2026-12-26). TailRemote: windows/host/Host.cpp `Post("/api/direct"` `body["enabled"]` `return requestElevatedFirewallSync()`
+ * be, and end its sessions (2026-12-26). TailRemote: windows/host/Host.cpp `Post("/api/direct"` `body["enabled"]` `body.boolean("rotateToken"` `return requestElevatedFirewallSync()`
  */
-const door = (enabled: boolean) => local("POST", "/api/direct", { enabled });
+const door = (enabled: boolean) => local<Direct>("POST", "/api/direct", { enabled, rotateToken: enabled });
 /** TailRemote ended or hung, and is out of the way now. Another start is worth a try. */
 export class Broke extends Error {}
 /** Another try to put the settings back, which a new start makes needless. */
@@ -142,7 +145,7 @@ let ending: Promise<unknown> | undefined;
 
 /**
  * One running TailRemote, unmodified (AGPL-3.0) and as a program of its own. Viewers are introduced through Paseo only:
- * its web page would ask for a token, which is made here and never leaves this PC. All its start options, settings and
+ * the code and session cookie are exchanged over loopback. All its start options, settings and
  * HTTP calls are in this file; what goes through its channels is in shared/tailremote.ts. Its start: TailRemote: windows/host/Main.cpp `L"--host"`
  */
 export class Host {
@@ -221,7 +224,7 @@ export class Host {
     const found = settings().directNetwork ?? NOBODYS;
     // An open door with a token from here was left behind by a daemon that ended badly. It is nobody's wish.
     const back = isOurs(found) ? { ...found, enabled: false } : found;
-    this.direct = { enabled: true, port: await freePort(), token: newToken() };
+    this.direct = { enabled: true, port: await freePort(), token: "" };
     if (!this.running) return;
     this.restore = () => {
       write(back);
@@ -247,6 +250,9 @@ export class Host {
       if (ended) throw refused(ended);
       return answers(this.direct.port);
     });
+    const generated = settings().directNetwork;
+    if (!generated?.token || generated.port !== this.direct.port) throw Error(t("Couldn't read the response from the remote helper."));
+    this.direct = generated;
   }
   /**
    * tailnet(), but one that hangs does not keep everybody out, also from the relay, which needs no Tailscale (2026-12-26: half a minute). While it hangs
@@ -276,19 +282,28 @@ export class Host {
     const own = settings().directNetwork, ours = service && !!own && isOurs(own);
     if (own?.enabled && own.token && !ours) { this.direct = own; return; }
     if (!ours) throw Error(t("Close the standalone TailRemote on your PC, or enable LAN / VPN in its settings."));
+    // An older service would rotate away its only approval marker before it can update.
+    if (own.token?.length >= 40 && (await local<{ update: { current: string } }>("GET", STATUS)).update.current !== version())
+      throw Error(t("TailRemote is out of date. Update it from the TailRemote window on your PC."));
     this.restore = () => void door(false).catch(() => {});
     if (!this.running) return this.restore();
-    if (!own.enabled) await door(true);
+    this.direct = await door(true);
+    remember(this.direct);
     // Stopped while it was being opened: that closed a door that was not open yet.
     if (!this.running) return this.restore();
-    this.direct = { ...own, enabled: true };
   }
 
-  /** The `Host` tells it which of the PC's addresses the picture should come from. TailRemote: windows/host/HostAuth.cpp `tr_direct` `get_header_value("Host")` `get_header_value("Origin") != (hostLocal ? "http://"` */
+  // One login per host. All requests for a session must have the same owner.
+  // TailRemote: windows/host/direct/DirectAuth.cpp `Post("/api/auth"` `method == "code"` `"tr_sess="` `get_header_value("Origin")`
+  private login?: Promise<string>;
+  private cookie?: string;
   private async api<T>(method: string, path: string, body?: object, headers?: Record<string, string>): Promise<T> {
     const { port, token } = this.direct, at = `${this.ip}:${port}`;
-    const ask = <Told,>(...[method, path, more, body, wait]: [string, string, object?, object?, number?]) => call<Told>(port, method, path, { Host: at, Origin: "http://" + at, Cookie: "tr_direct=" + token, ...more }, body, wait);
-    try { return await ask<T>(method, path, headers, body, path === STATUS ? STATUS_MS : CALL_MS); }
+    const ask = <Told,>(...[method, path, more, body, wait]: [string, string, object?, object?, number?]) => call<Told>(port, method, path, { Host: at, Origin: "http://" + at, ...more }, body, wait);
+    try {
+      const Cookie = this.cookie ??= await (this.login ??= ask<string>("POST", "/api/auth", {}, { method: "code", code: token }));
+      return await ask<T>(method, path, { ...headers, Cookie }, body, path === STATUS ? STATUS_MS : CALL_MS);
+    }
     catch (error) {
       const { code } = error as NodeJS.ErrnoException;
       // It said no.
@@ -297,7 +312,7 @@ export class Host {
       const gone = this.broke || (this.running && !this.child && code === "ECONNREFUSED");
       if (!gone && (!this.child || !this.running)) throw Error(t("Lost connection to the remote helper. Reconnect to continue."));
       // Slow with one thing, as with a large file, is not hung. One that cannot even say how it is would let nobody in any more.
-      if (!gone && code === SILENT && path !== STATUS && await ask("GET", STATUS, {}, undefined, STATUS_MS / 2).then(() => true, () => false)) throw error;
+      if (!gone && code === SILENT && this.cookie && path !== STATUS && await ask("GET", STATUS, { Cookie: this.cookie }, undefined, STATUS_MS / 2).then(() => true, () => false)) throw error;
       const why = code === SILENT ? t("Remote helper stopped responding and was closed. Reconnect to continue.") : t("Remote helper closed unexpectedly. Reconnect to continue.");
       this.stop(false, why);
       throw new Broke(why);
@@ -353,7 +368,7 @@ export class Host {
   }
 }
 
-/** Before it is installed as a service: that one reads its settings once, and must know a token nobody can guess. Gives what undoes it. */
+/** Before it is installed as a service: reserve a port and record approval before the service starts. Gives what undoes it. */
 export async function prepareService() {
   await Promise.all([tailnet(), ending]);
   // Putting back what was there before the last session may still be waiting for the file. Done later, it would take the new token away again.
@@ -361,8 +376,11 @@ export async function prepareService() {
   await tidy();
   await mkdir(data(""), { recursive: true });
   const { directNetwork: before = NOBODYS } = settings();
-  write({ enabled: false, port: await freePort(), token: newToken() });
-  return () => write(before);
+  await mkdir(home(), { recursive: true });
+  const direct = { enabled: false, port: await freePort(), token: "" };
+  remember(direct);
+  write(direct);
+  return () => { write(before); rmSync(approval(), { force: true }); };
 }
 
 function answers(port: number) {
@@ -383,6 +401,11 @@ function call<T>(port: number, method: string, path: string, headers: Record<str
         let answer: T & { error?: string };
         try { answer = JSON.parse(Buffer.concat(parts).toString("utf8") || "{}"); } catch { return reject(Error(t("Couldn't read the response from the remote helper."))); }
         if ((response.statusCode ?? 500) >= 300) return reject(Error(t("Remote helper: {0}", answer.error ?? response.statusCode)));
+        if (path === "/api/auth") {
+          const cookie = response.headers["set-cookie"]?.find(value => value.startsWith("tr_sess="))?.split(";")[0];
+          if (!cookie || cookie === "tr_sess=") return reject(Error(t("Couldn't read the response from the remote helper.")));
+          return resolve(cookie as T);
+        }
         resolve(answer);
       });
     });
