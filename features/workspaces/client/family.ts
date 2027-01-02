@@ -1,9 +1,10 @@
+import { t } from "../../../core/shared/words";
 import { isBusy, type Job, type Line, newest, SHOWN, type Space, type SpaceState, variant, works } from "./model";
 
 // An AI can have others work for it. Paseo tells which had another one made, and leaves it to whoever draws the list how these stand
 // together. That is all decided here: once Paseo gathers them itself, what it does goes from this file, and from no other.
 
-const byName = variant<"state" | "by" | "kin">(), resting = variant<"state", Job>();
+const byName = variant<"state" | "by" | "kin">(), resting = variant<"state" | "unconfirmed", Job>();
 /**
  * One that an AI had made for a job, with a workspace of its own, stands by itself as any other and says who asked for it. That it is done is told to
  * the one that asked, and it bears no mark for that, unless the user wrote in it or has it pinned. All that hang together so are one family.
@@ -12,16 +13,33 @@ export function named(spaces: Space[]): Space[] {
   const known = new Map(spaces.map(space => [space.key, space])), kin = new Map<Space, SpaceState>();
   const first = (space: Space, met: readonly Space[] = []): Space => { const by = known.get(space.lead ?? ""); return by && !met.includes(by) ? first(by, [...met, space]) : space; };
   const all = spaces.map(space => {
-    const by = space.pinned ? undefined : known.get(space.asker ?? ""), state = by && space.state === "attention" && !space.spoken ? "done" : space.state, head = first(space), now = kin.get(head);
+    const by = known.get(space.asker ?? ""), state = by && !space.pinned && space.state === "attention" && !space.spoken ? "done" : space.state, head = first(space), now = kin.get(head);
     if (state !== "done" && !(now && isBusy(now))) kin.set(head, state);
     return { space, head, own: { by: by?.title, state } };
   });
   return all.map(({ space, head, own }) => own.by !== undefined || own.state === "done" && kin.has(head) ? byName(space, { ...own, kin: kin.get(head) }) : space);
 }
+const links = new WeakMap<Space, Job>();
 /** Paseo counts what works in a workspace in with it. Where that rests, or its PC is lost, nothing is known to go on in here either. */
 export function settled(jobs: readonly Job[], spaces: readonly Space[]): Job[] {
-  const rest = new Set(spaces.filter(({ state }) => state === "done" || state === "attention").map(({ key }) => key));
-  return jobs.map(job => works(job) && rest.has(job.at.key) ? resting(job, { state: "done" }) : job);
+  const known = new Map(spaces.map(space => [space.key, space]));
+  const result = jobs.map(job => {
+    const state = known.get(job.at.key)?.state;
+    return works(job) && (state === "done" || state === "attention") ? resting(job, { state: "done", unconfirmed: true }) : job;
+  });
+  // Separate workspaces report their own state even when the parent rests.
+  for (const child of spaces) {
+    const parent = child.asker && known.get(child.asker);
+    if (!parent || parent === child || parent.host !== child.host) continue;
+    const { key, host, title, state, used, ref, project } = child;
+    let link = links.get(child);
+    if (!link || link.at.key !== parent.key) {
+      link = { key, host, title, state, used, at: parent.ref, target: ref, note: project?.name || t("No project") };
+      links.set(child, link);
+    }
+    result.push(link);
+  }
+  return result;
 }
 
 const level = (job: Line) => job.state === "needs_input" ? 0 : works(job) ? 1 : job.state === "failed" ? 2 : 3;

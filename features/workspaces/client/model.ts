@@ -25,11 +25,10 @@ export interface Line {
   /** How many messages wait there for that. */
   unsent?: number;
 }
-/**
- * One that works for another in the workspace `at` and has none of its own: a conversation there, or with `inside` what the AI of that
- * conversation runs by itself. What is done with a workspace cannot be done with it, or it would be done to the one it is in.
- */
-export interface Job extends Line { at: WorkspaceRef; agent: AgentRef; inside?: string }
+/** Read-only under the parent. A workspace link never joins bulk actions. */
+export type Job = Line & { at: WorkspaceRef; note?: string; parent?: string; canceled?: boolean; unconfirmed?: boolean } & (
+  { target: WorkspaceRef; agent?: never; inside?: never } | { target?: never; agent: AgentRef; inside?: string }
+);
 /** What the list needs to know of a workspace, wherever its PC is. */
 export interface Space extends Line {
   ref: WorkspaceRef;
@@ -121,7 +120,7 @@ const withJobs = variant<"jobs">();
 /** As it is known now: what a PC said before it was lost need not be true any more, and nothing can be answered there. */
 export const heard = (space: Space, lost: (host: string) => boolean) => space.state === "done" || !lost(space.host) ? space : inState(space, { state: "done" });
 /** Whether it waits for the user. Of one that works for another, that other hears when it is done or has failed, and only its questions are left to the user. */
-export const wants = ({ state, by, spoken }: Space) => state === "needs_input" || (state === "failed" || state === "attention") && (!by || spoken);
+export const wants = ({ state, by, spoken, pinned }: Space) => state === "needs_input" || (state === "failed" || state === "attention") && (!by || spoken || pinned);
 /** Whether it is at work, and needs nothing of the user. */
 export const works = ({ state }: Line) => state === "running" || state === "waiting";
 /** How many of them each PC has. */
@@ -255,7 +254,7 @@ export function ago(used: number, now: number): string {
 }
 
 /** What comes of taking a project with these out of the list. */
-export const projectQuestion = (spaces: Space[]) => [spaces.length > 0 && t("{0} {0|workspace|workspaces} inside will be archived.", spaces.length), questionOf(spaces), t("Folders and files stay on your PC.")].filter(Boolean).join(" ");
+export const projectQuestion = (spaces: Space[]) => [spaces.length > 0 && t("{0} {0|workspace|workspaces} inside will be archived.", spaces.length), questionOf(spaces), !spaces.some(space => space.worktree) && t("Folders and files stay on your PC.")].filter(Boolean).join(" ");
 /** What has to be asked before these are archived, or nothing where all of it can be taken back. `erase`: they are deleted, which never can. */
 export function questionOf(spaces: Space[], erase = false): string {
   const busy = spaces.filter(({ state }) => isBusy(state)).length, folders = spaces.filter(({ worktree }) => worktree).length, needed = spaces.filter(({ state, kin, worktree }) => !isBusy(state) && kin && isBusy(kin) && (erase || worktree)).length;

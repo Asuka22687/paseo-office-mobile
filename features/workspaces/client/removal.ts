@@ -109,22 +109,22 @@ export function useRemoval({ spaces, online, marks, change }: {
     remove(chosen: Space[], stop: boolean) {
       const at = Date.now();
       change(marks => ({ ...marks, ...Object.fromEntries(chosen.map(({ key, host, state }) => [key, stop && isBusy(state) ? { at, host, stop } : { at, host }])) }));
-      setKept([]);
+      setKept(rest => rest.filter(item => !chosen.some(space => space.key === item.space.key)));
     },
     undo: unmark,
     /** Deletes them for good and at once: the user was asked. */
     erase(chosen: Space[]) {
-      setKept([]);
+      setKept(rest => rest.filter(item => !chosen.some(space => space.key === item.space.key)));
       setGone(gone => [...gone, ...chosen.map(({ key }) => key)]);
       chosen.forEach(space => queue(space, () => hands.erase(space)));
     },
     /** Archives what was kept after all. */
-    force() {
-      const again = kept.filter(({ force }) => force);
-      setKept([]);
-      setGone(gone => [...gone, ...again.map(({ space }) => space.key)]);
-      again.forEach(({ space, why }) => send(space, { at: Date.now() }, why));
+    force(one = kept[0]) {
+      if (!one?.force || !kept.includes(one)) return;
+      setKept(rest => rest.filter(item => item !== one));
+      setGone(gone => [...gone, one.space.key]);
+      send(one.space, { at: Date.now() }, one.why);
     },
-    dismiss: () => setKept([]),
+    dismiss: () => setKept(rest => rest.slice(1)),
   };
 }

@@ -66,11 +66,15 @@ const NAMELESS = t("Subagent");
 /** What works for a conversation in the workspace of that: others that it had begun there, and what its AI runs by itself. */
 export function jobsOf(talks: readonly Talk[], inside: Inside): Job[] {
   const known = new Map(talks.map(talk => [talk.ref.key, talk]));
-  return talks.flatMap(({ ref, at, title, since, ended, by, state }): Job[] => [
-    ...by && known.get(by)?.at.key === at.key ? [{ key: ref.key, host: ref.hostId, title: title || NAMELESS, state, used: Date.parse(ended || since) || 0, at, agent: ref }] : [],
-    ...(inside.get(insideKey(ref.hostId, ref.id)) ?? []).map(({ id, title, description, status, createdAt, updatedAt }): Job => ({ key: ref.key + "/" + id, host: ref.hostId, title: description || title || NAMELESS,
-      state: status === "running" ? "running" : status === "failed" ? "failed" : "done", used: Date.parse(status === "running" ? createdAt : updatedAt ?? createdAt) || 0, at, agent: ref, inside: id })),
-  ]);
+  return talks.flatMap(({ ref, at, title, since, ended, by, state }): Job[] => {
+    const subs = inside.get(insideKey(ref.hostId, ref.id)) ?? [];
+    const titles = new Map(subs.map(sub => [sub.id, sub.description || sub.title || NAMELESS]));
+    return [
+      ...by && known.get(by)?.at.key === at.key ? [{ key: ref.key, host: ref.hostId, title: title || NAMELESS, state, used: Date.parse(ended || since) || 0, at, agent: ref }] : [],
+      ...subs.map(({ id, parentSubagentId, status, createdAt, updatedAt }): Job => ({ key: ref.key + "/" + id, host: ref.hostId, title: titles.get(id)!, parent: parentSubagentId ? titles.get(parentSubagentId) : undefined,
+        state: status === "running" ? "running" : status === "failed" ? "failed" : "done", used: Date.parse(status === "running" ? createdAt : updatedAt ?? createdAt) || 0, at, agent: ref, inside: id, ...status === "canceled" && { canceled: true } })),
+    ];
+  });
 }
 export const projectOf = ({ ref, hostId, displayName }: PluginProjectSnapshot): Project | null => ref?.key ? { key: ref.key, ref, host: hostId ?? ref.hostId, name: displayName ?? "" } : null;
 
@@ -125,36 +129,53 @@ const ASKED = 30, ASK_MS = 4000;
  * What the AIs run by themselves. Paseo tells of it only when it is asked, which wakes no conversation. It could be listened to as well, but then
  * all that any of them writes would come here once more, over the phone's connection too.
  */
-function useInside(talks: readonly Talk[], pcs: readonly Pc[]): Inside {
+function useInside(talks: readonly Talk[], pcs: readonly Pc[], here: string | null) {
   const [known, setKnown] = useState<Inside>(new Map()), asked = useRef(new Map<string, string>()), online = pcs.filter(({ state }) => state === "on").map(({ id }) => id).join("\n");
-  const ask = async ({ ref: { key, hostId, id } }: Talk) => {
+  const pending = useRef(new Map<string, object>());
+  const ask = async ({ ref: { key, hostId, id }, state }: Talk, poll = false) => {
+    if (poll && pending.current.has(key)) return;
+    const token = {};
+    pending.current.set(key, token);
+    asked.current.set(key, state);
     try {
       const { subagents } = await app.getPaseoClient(hostId).agents.ref(id).providerSubagents.list(), at = insideKey(hostId, id), next = subagents.filter(({ archivedAt }) => !archivedAt);
+      if (pending.current.get(key) !== token) return;
       setKnown(known => JSON.stringify(next) === JSON.stringify(known.get(at) ?? []) ? known : new Map(known).set(at, next));
-    } catch { asked.current.delete(key); }
+    } catch {
+      if (pending.current.get(key) === token) asked.current.delete(key);
+    } finally {
+      if (pending.current.get(key) === token) pending.current.delete(key);
+    }
   };
-  const wanted = useMemo(() => online.split("\n").flatMap(host => talks.filter(({ ref }) => ref.hostId === host).sort((a, b) => Number(b.state !== "done") - Number(a.state !== "done") || (a.since < b.since ? 1 : -1)).slice(0, ASKED)), [talks, online]);
+  const wanted = useMemo(() => online.split("\n").flatMap(host => talks
+    .filter(({ ref }) => ref.hostId === host)
+    .sort((a, b) => Number(b.state !== "done") - Number(a.state !== "done") || b.since.localeCompare(a.since))
+    .filter((talk, index) => index < ASKED || talk.at.key === here || isBusy(talk.state))), [talks, online, here]);
+  const refresh = (workspace: string) => {
+    const hosts = new Set(online.split("\n"));
+    for (const talk of talks) if (talk.at.key === workspace && hosts.has(talk.ref.hostId)) void ask(talk, true);
+  };
   // A PC that comes back is asked again: nobody knows what was done there meanwhile.
-  useEffect(() => () => asked.current.clear(), [online]);
+  useEffect(() => () => { asked.current.clear(); pending.current.clear(); }, [online]);
   useEffect(() => {
-    for (const talk of wanted) if (asked.current.get(talk.ref.key) !== talk.state) { asked.current.set(talk.ref.key, talk.state); void ask(talk); }
+    for (const talk of wanted) if (asked.current.get(talk.ref.key) !== talk.state) void ask(talk);
   }, [wanted]);
   const busy = wanted.filter(({ ref, state }) => state !== "done" && state !== "failed" || known.get(insideKey(ref.hostId, ref.id))?.some(({ status }) => status === "running"));
   useEffect(() => {
     if (!busy.length) return;
-    const timer = setInterval(() => busy.forEach(talk => void ask(talk)), ASK_MS);
+    const timer = setInterval(() => busy.forEach(talk => void ask(talk, true)), ASK_MS);
     return () => clearInterval(timer);
   }, [busy.map(({ ref }) => ref.key).join()]);
-  return known;
+  return { known, refresh };
 }
 
 /** All there is to show, of all PCs. */
-interface Board { pcs: Pc[]; spaces: Space[]; projects: Project[]; /** What works in the workspaces and has none of its own. */ jobs: Job[] }
+interface Board { refresh(workspace: string): void; pcs: Pc[]; spaces: Space[]; projects: Project[]; /** What works in the workspaces and has none of its own. */ jobs: Job[] }
 /**
  * Paseo tells of its workspaces one at a time, and of a list only which there are. Grouped by everything that is shown of them they come
  * with it, and this draws again only when something of that has changed.
  */
-export function useBoard(): Board {
+export function useBoard(here: string | null): Board {
   const told = app.useWorkspaces({ where: ({ background }) => !background, groupBy: one => written(spaceOf, one) }), known = useOpened<Told>(told), said = useOpened<Talk>(app.useAgents({ where: ({ background }) => !background, groupBy: one => written(talkOf, one) }));
   const ends = useRef(new Map<string, End>()), talks = useMemo(() => said.map(talk => unlooked(talk, ends.current)), [said]);
   const pasts = useRef(new Map<string, Past>()), spaces = useMemo(() => {
@@ -164,8 +185,8 @@ export function useBoard(): Board {
   }, [known, talks]);
   // None of them can be read: that is no empty list. Paseo then says so in our place, with the way to its own.
   if (told.length && !spaces.length) throw Error(t("Couldn't load workspaces from this Paseo"));
-  const pcs = usePcs(), inside = useInside(talks, pcs), jobs = useOpened<Job>(useMemo(() => jobsOf(talks, inside).map(job => ({ key: JSON.stringify(job) })), [talks, inside]));
-  return { pcs, spaces, jobs, projects: useOpened(app.useProjects({ groupBy: one => written(projectOf, one) })) };
+  const pcs = usePcs(), { known: inside, refresh } = useInside(talks, pcs, here), jobs = useOpened<Job>(useMemo(() => jobsOf(talks, inside).map(job => ({ key: JSON.stringify(job) })), [talks, inside]));
+  return { pcs, spaces, jobs, refresh, projects: useOpened(app.useProjects({ groupBy: one => written(projectOf, one) })) };
 }
 
 export interface Warning { code?: string; message: string; params?: Record<string, unknown> }
@@ -243,7 +264,8 @@ export const doorsOf = ({ active, navigation, dismiss, leave }: SidebarViewProps
   here: active?.workspace?.key ?? null,
   open: ({ ref }: Space) => navigation.openWorkspace(ref),
   /** One that works in a workspace, in a tab there. What an AI runs by itself has a tab that only the plugin of that PC can open. */
-  openJob({ at, agent, inside, host }: Job) {
+  openJob({ at, agent, inside, host, target }: Job) {
+    if (target) return navigation.openWorkspace(target);
     if (!inside) return navigation.openAgent(agent);
     navigation.openWorkspace(at);
     pcOf(host)?.workspaceLayout?.(at.id).open({ panelId: SUBAGENT, params: { parentAgentId: agent.id, subagentId: inside } });

@@ -98,7 +98,7 @@ export const SpaceRow = memo(function SpaceRow({ look, acts, block, space, used,
   /** What stands under it is there to be seen. */ unfolded?: boolean;
 }) {
   const { colors, compact, touch } = look, size = type(colors.theme, compact), [over, setOver] = useState(false), [held, setHeld] = useState(false);
-  const { jobs, by } = space, says = space.resumes ? space.unsent ? t("Usage limit, {0} {0|message|messages} waiting", space.unsent) : t("Usage limit") : space.state === "done" ? "" : STATES[space.state], where = [by, by ? "" : from, host, space.worktree && space.branch].filter(Boolean).join(" · ");
+  const { jobs, by } = space, says = space.resumes ? space.unsent ? t("Usage limit, {0} {0|message|messages} waiting", space.unsent) : t("Usage limit") : space.state === "done" ? "" : STATES[space.state], where = [by && host, by, by ? "" : from, !by && host, space.worktree && space.branch].filter(Boolean).join(" · ");
   // A phone has the same in the bar of what is picked, and all its width for the name.
   const menu = picked === null && !compact, bare = menu && (over || held || touch), turning = space.state === "running" || space.state === "waiting", wants = !!says && !turning;
   return <View {...menuProps(event => { if (picked === null) acts.menu(space, event); })} style={{ justifyContent: "center", opacity: space.leaving ? 0.45 : 1 }}>
@@ -128,13 +128,17 @@ export const SpaceRow = memo(function SpaceRow({ look, acts, block, space, used,
 
 /** One that works in the workspace over it. It is opened, and nothing else is done with it from here. `end`: the last one there. `still`: some are being picked. */
 export const JobRow = memo(function JobRow({ look, acts, job, by, used, end, last, still }: { look: Look; acts: Acts; job: Job; by: string; used: string; end: boolean; last: boolean; still: boolean }) {
-  const { colors, compact } = look, size = type(colors.theme, compact), { title, state } = job, says = state === "done" ? "" : STATES[state], tells = state === "failed" || state === "needs_input";
+  const { colors, compact } = look, size = type(colors.theme, compact), { title, state, note } = job, says = job.unconfirmed ? t("Status unconfirmed") : job.canceled ? t("Canceled") : state === "done" ? "" : STATES[state], tells = job.unconfirmed || job.canceled || state === "failed" || state === "needs_input";
   return <View style={{ justifyContent: "center", opacity: still ? 0.45 : 1 }}>
-    <BlockRow card {...{ colors, compact, last }} style={twigged(compact)} accessibilityRole="button" accessibilityLabel={[title, says, t("Subagent of {0}", by), used].filter(Boolean).join(", ")} disabled={still} onPress={() => acts.openJob(job)}>
+    <BlockRow card {...{ colors, compact, last }} style={twigged(compact)} accessibilityRole="button" accessibilityLabel={[title, says, t("Subagent of {0}", job.parent || by), note, used].filter(Boolean).join(", ")} disabled={still} onPress={() => acts.openJob(job)}>
       <View style={{ width: lead(compact), ...center }}><Mark state={state} colors={colors} /></View>
       <View style={{ flex: 1, minWidth: 0, gap: compact ? 2 : 1 }}>
         <Text numberOfLines={1} style={{ fontSize: size.text, color: colors.foreground }}>{title}</Text>
-        {tells && <Text style={{ fontSize: size.small, fontWeight: "600", color: hueOf(state, colors) }}>{says}</Text>}
+        {(tells || note || job.parent) && <View style={{ ...line, gap: 4 }}>
+          {tells && <Text style={{ fontSize: size.small, fontWeight: "600", color: state === "done" ? colors.foregroundMuted : hueOf(state, colors) }}>{says}</Text>}
+          {job.parent && <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: size.small, color: colors.foregroundMuted }}>{t("Subagent of {0}", job.parent)}</Text>}
+          {note && <><Icon name="Folder" size={size.small} color={colors.foregroundMuted} /><Text numberOfLines={1} style={{ flexShrink: 1, fontSize: size.small, color: colors.foregroundMuted }}>{note}</Text></>}
+        </View>}
       </View>
       <Text style={{ fontSize: size.small, color: colors.foregroundMuted }}>{used}</Text>
     </BlockRow>
